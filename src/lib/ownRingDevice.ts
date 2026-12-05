@@ -36,6 +36,26 @@ export abstract class OwnRingDevice {
         return this._locationId;
     }
 
+    /** The object id of the device below the namespace, e.g. `doorbell_12345` */
+    public get deviceId(): string {
+        return this.fullId;
+    }
+
+    /** The numeric Ring id */
+    public get ringId(): string {
+        return this.shortId;
+    }
+
+    /** The name the user gave the device in the Ring app */
+    public get name(): string {
+        return this.description;
+    }
+
+    public abstract get isOffline(): boolean;
+
+    /** Human-readable model as ring-client-api knows it, "Unknown Model" for types it does not know */
+    public abstract get model(): string;
+
     public static getFullId(device: RingCamera | RingIntercom, adapter: RingAdapter): string {
         return `${this.evaluateKind(device.deviceType as string, adapter, device)}_${device.id}`;
     }

@@ -82,6 +82,30 @@ export class OwnRingIntercom extends OwnRingDevice {
         });
     }
 
+    public get isOffline(): boolean {
+        return this._ringIntercom.isOffline;
+    }
+
+    public get model(): string {
+        return 'Intercom';
+    }
+
+    public get batteryLevel(): number | null {
+        return this._ringIntercom.batteryLevel;
+    }
+
+    /** Opens the door; resolves to false if Ring refused it (the reason is logged) */
+    public async unlock(): Promise<boolean> {
+        this.info(`Unlock door request for ${this.shortId}.`);
+        try {
+            await this._ringIntercom.unlock();
+            return true;
+        } catch (reason: any) {
+            this.catcher("Couldn't unlock door.", reason);
+            return false;
+        }
+    }
+
     public async processUserInput(channelID: string, stateID: string, state: ioBroker.State): Promise<void> {
         switch (channelID) {
             case '': {
@@ -101,10 +125,7 @@ export class OwnRingIntercom extends OwnRingDevice {
                         break;
                     case STATE_ID_INTERCOM_UNLOCK:
                         if (targetBoolVal) {
-                            this.info(`Unlock door request for ${this.shortId}.`);
-                            this._ringIntercom.unlock().catch((reason: any): void => {
-                                this.catcher("Couldn't unlock door.", reason);
-                            });
+                            void this.unlock();
                             await this._adapter.upsertState(
                                 `${this.fullId}.${STATE_ID_INTERCOM_UNLOCK}`,
                                 COMMON_INTERCOM_UNLOCK_REQUEST,
