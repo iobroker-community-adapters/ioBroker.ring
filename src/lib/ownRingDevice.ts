@@ -79,6 +79,7 @@ export abstract class OwnRingDevice {
             case 'cocoa_doorbell_v3':
             case 'cocoa_doorbell_v4w':
             case 'cocoa_doorbell_v5':
+            case 'cocoa_doorbell_v6':
             case 'cocoa_floodlight':
             case 'cocoa_spotlight':
                 return `cocoa`;
