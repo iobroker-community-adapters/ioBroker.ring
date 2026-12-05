@@ -51,6 +51,7 @@ The integration test aborts if a js-controller is already running on the machine
 | `src/lib/ownRingIntercom.ts` | intercom handsets (ding event, unlock) |
 | `src/lib/ownRingLocation.ts` | a Ring location and its alarm mode |
 | `src/lib/ringDeviceManagement.ts` | the device manager (`@iobroker/dm-utils`): lists locations, cameras, intercoms; switches write commands (ack=false) to the existing states |
+| `src/lib/ringDeviceManagementTexts.ts` | the device manager's texts in all 11 admin languages (in code, not `admin/i18n`, which belongs to the config dialog); `satisfies Required<ioBroker.Translated>` makes a missing language a compile error |
 | `src/lib/services/` | file paths, image processing (sharp/ffmpeg), text formatting, event throttling |
 | `src/lib/constants.ts` | every `ioBroker.StateCommon` definition and state-id constant |
 | `src/lib/adapter-config.d.ts` | augments `ioBroker.AdapterConfig` |

@@ -33,41 +33,16 @@ import {
     STATE_ID_LOCATIONMODE,
     STATE_ID_SIREN_SWITCH,
 } from './constants';
+import { DM_TEXT, LOCATION_MODE_TEXT, formatText, mapText } from './ringDeviceManagementTexts';
 
 /** Upper limit of the duration the user can enter for a recording from the device manager */
 const MAX_LIVESTREAM_SECONDS = 600;
 /** The modes a user may choose, see OwnRingLocation.performLocationModeChange() */
-const SELECTABLE_LOCATION_MODES: readonly string[] = ['home', 'away', 'disarmed'];
+const SELECTABLE_LOCATION_MODES: readonly string[] = Object.keys(LOCATION_MODE_TEXT);
 const NO_REFRESH: DeviceRefreshResponse<string> = { refresh: 'none' };
 
 /** dm-utils does not export the type of its progress dialog */
 type ProgressDialog = Awaited<ReturnType<ActionContext['openProgress']>>;
-
-function tr(en: string, de: string): ioBroker.Translated {
-    return { en, de };
-}
-
-const TEXT = {
-    snapshot: tr('Snapshot', 'Schnappschuss'),
-    hdSnapshot: tr('HD snapshot', 'HD-Schnappschuss'),
-    video: tr('Video', 'Video'),
-    light: tr('Light', 'Licht'),
-    siren: tr('Siren', 'Sirene'),
-    offline: tr('The device is offline.', 'Das Gerät ist offline.'),
-    unknownDevice: tr(
-        'The device is not known (any more). Reload the list.',
-        'Das Gerät ist (nicht mehr) bekannt. Bitte die Liste neu laden.',
-    ),
-    notReady: tr('The adapter is not connected to Ring yet.', 'Der Adapter ist noch nicht mit Ring verbunden.'),
-    seeLog: tr(
-        'It did not work, the log of the instance tells why.',
-        'Das hat nicht funktioniert, der Grund steht im Log der Instanz.',
-    ),
-    noVis: tr(
-        'Stored, but it cannot be shown here: the "web" adapter (web.0) is not installed.',
-        'Gespeichert, kann hier aber nicht angezeigt werden: Der Adapter "web" (web.0) ist nicht installiert.',
-    ),
-};
 
 /**
  * Lists the Ring locations, cameras and intercoms in the device manager of the admin.
@@ -80,15 +55,12 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
     protected getInstanceInfo(): InstanceDetails {
         return {
             apiVersion: 'v3',
-            identifierLabel: tr('Ring ID', 'Ring-ID'),
+            identifierLabel: DM_TEXT.ringId,
             actions: [
                 {
                     id: 'reconnect',
                     icon: 'refresh',
-                    description: tr(
-                        'Reconnect to the Ring cloud and reload all devices',
-                        'Neu mit der Ring-Cloud verbinden und alle Geräte neu laden',
-                    ),
+                    description: DM_TEXT.reconnect,
                     handler: (context: ActionContext): Promise<InstanceRefreshResponse> => this.reconnect(context),
                 },
             ],
@@ -146,7 +118,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
     private async reconnect(context: ActionContext): Promise<InstanceRefreshResponse> {
         const client: RingApiClient | undefined = this.adapter.ringClient;
         if (!client) {
-            await context.showMessage(TEXT.notReady);
+            await context.showMessage(DM_TEXT.notReady);
             return { refresh: false };
         }
         if (!client.refreshing) {
@@ -168,13 +140,14 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
             controls.push({
                 id: 'locationMode',
                 type: 'select',
-                label: tr('Mode', 'Modus'),
+                label: DM_TEXT.mode,
                 stateId: `${this.adapter.namespace}.${modeId}`,
-                options: [
-                    { label: tr('Home', 'Zuhause'), value: 'home' },
-                    { label: tr('Away', 'Abwesend'), value: 'away' },
-                    { label: tr('Disarmed', 'Unscharf'), value: 'disarmed' },
-                ],
+                options: SELECTABLE_LOCATION_MODES.map(
+                    (value: string): { label: ioBroker.Translated; value: string } => ({
+                        label: LOCATION_MODE_TEXT[value],
+                        value,
+                    }),
+                ),
                 handler: (
                     _deviceId: string,
                     _controlId: string,
@@ -188,7 +161,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
             name: location.name,
             icon: 'location',
             manufacturer: 'Ring',
-            model: tr('Location', 'Standort'),
+            model: DM_TEXT.location,
             group: { key: location.fullId, name: location.name },
             controls,
             hasDetails: true,
@@ -230,32 +203,29 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
         const actions: DeviceAction<string>[] = [
             {
                 id: 'snapshot',
-                title: TEXT.snapshot,
+                title: DM_TEXT.snapshot,
                 variant: 'outlined',
-                description: tr('Take a snapshot', 'Schnappschuss aufnehmen'),
+                description: DM_TEXT.takeSnapshot,
                 timeout: 60_000,
                 handler: (deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> =>
                     this.takeSnapshot(deviceId, context, false),
             },
             {
                 id: 'hdSnapshot',
-                title: TEXT.hdSnapshot,
+                title: DM_TEXT.hdSnapshot,
                 variant: 'outlined',
-                description: tr(
-                    'Take a snapshot in full resolution from a short live stream',
-                    'Schnappschuss in voller Auflösung aus einem kurzen Livestream aufnehmen',
-                ),
+                description: DM_TEXT.takeHdSnapshot,
                 timeout: 120_000,
                 handler: (deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> =>
                     this.takeSnapshot(deviceId, context, true),
             },
             {
                 id: 'livestream',
-                title: TEXT.video,
+                title: DM_TEXT.video,
                 variant: 'outlined',
-                description: tr('Record a video', 'Video aufnehmen'),
+                description: DM_TEXT.recordVideo,
                 inputBefore: {
-                    label: tr('Duration in seconds', 'Dauer in Sekunden'),
+                    label: DM_TEXT.duration,
                     type: 'number',
                     defaultValue: this.adapter.config.recordtime_livestream || 10,
                     min: 1,
@@ -277,7 +247,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
             controls.push({
                 id: 'light',
                 type: 'switch',
-                label: TEXT.light,
+                label: DM_TEXT.light,
                 icon: 'light',
                 stateId: `${this.adapter.namespace}.${lightId}`,
                 handler: (
@@ -292,7 +262,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
             controls.push({
                 id: 'siren',
                 type: 'switch',
-                label: TEXT.siren,
+                label: DM_TEXT.siren,
                 stateId: `${this.adapter.namespace}.${sirenId}`,
                 color: 'error',
                 handler: (
@@ -317,9 +287,9 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
             actions: [
                 {
                     id: 'unlock',
-                    title: tr('Open door', 'Tür öffnen'),
+                    title: DM_TEXT.openDoor,
                     variant: 'outlined',
-                    confirmation: tr('Really open the door?', 'Tür wirklich öffnen?'),
+                    confirmation: DM_TEXT.confirmOpenDoor,
                     handler: (deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> =>
                         this.unlock(deviceId, context),
                 },
@@ -353,11 +323,11 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
     private async getRecordingCamera(deviceId: string, context: ActionContext): Promise<OwnRingCamera | undefined> {
         const camera: OwnRingCamera | undefined = this.getCamera(deviceId);
         if (!camera) {
-            await context.showMessage(TEXT.unknownDevice);
+            await context.showMessage(DM_TEXT.unknownDevice);
             return undefined;
         }
         if (camera.isOffline) {
-            await context.showMessage(TEXT.offline);
+            await context.showMessage(DM_TEXT.offline);
             return undefined;
         }
         return camera;
@@ -372,7 +342,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
         if (!camera) {
             return NO_REFRESH;
         }
-        const title: ioBroker.Translated = hd ? TEXT.hdSnapshot : TEXT.snapshot;
+        const title: ioBroker.Translated = hd ? DM_TEXT.hdSnapshot : DM_TEXT.snapshot;
         const last = (): { url: string; storedAt: number } => (hd ? camera.lastHDSnapshot : camera.lastSnapshot);
         const before: number = last().storedAt;
 
@@ -387,9 +357,9 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
 
         const { url, storedAt }: { url: string; storedAt: number } = last();
         if (storedAt === before) {
-            await context.showMessage(TEXT.seeLog);
+            await context.showMessage(DM_TEXT.seeLog);
         } else if (!url) {
-            await context.showMessage(TEXT.noVis);
+            await context.showMessage(DM_TEXT.noVis);
         } else {
             await context.showForm(
                 { type: 'panel', items: { image: this.getImageItem(url, storedAt) } },
@@ -415,9 +385,9 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
         duration = Math.min(duration, MAX_LIVESTREAM_SECONDS);
         const before: number = camera.lastLivestream.storedAt;
 
-        const progress: ProgressDialog = await context.openProgress(TEXT.video, {
+        const progress: ProgressDialog = await context.openProgress(DM_TEXT.video, {
             indeterminate: true,
-            label: tr(`Recording ${duration} s ...`, `Aufnahme ${duration} s ...`),
+            label: formatText(DM_TEXT.recording, duration),
         });
         try {
             await camera.startLivestream(duration);
@@ -429,15 +399,15 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
 
         const { url, storedAt }: { url: string; storedAt: number } = camera.lastLivestream;
         if (storedAt === before) {
-            await context.showMessage(TEXT.seeLog);
+            await context.showMessage(DM_TEXT.seeLog);
         } else if (!url) {
-            await context.showMessage(TEXT.noVis);
+            await context.showMessage(DM_TEXT.noVis);
         } else {
             await context.showForm(
                 {
                     type: 'panel',
                     items: {
-                        link: { type: 'staticText', text: tr('Open the video', 'Video öffnen'), href: url, xs: 12 },
+                        link: { type: 'staticText', text: DM_TEXT.openVideo, href: url, xs: 12 },
                     },
                 },
                 { title: `${camera.name}`, buttons: ['close'] },
@@ -449,11 +419,11 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
     private async unlock(deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> {
         const device: OwnRingDevice | undefined = this.adapter.ringClient?.getDevice(deviceId);
         if (!(device instanceof OwnRingIntercom)) {
-            await context.showMessage(TEXT.unknownDevice);
+            await context.showMessage(DM_TEXT.unknownDevice);
             return NO_REFRESH;
         }
         const success: boolean = await device.unlock();
-        await context.showMessage(success ? tr('The door was opened.', 'Die Tür wurde geöffnet.') : TEXT.seeLog);
+        await context.showMessage(success ? DM_TEXT.doorOpened : DM_TEXT.seeLog);
         return NO_REFRESH;
     }
 
@@ -479,7 +449,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
         items: Record<string, ConfigItemAny>,
         key: string,
         label: ioBroker.StringOrTranslated,
-        value: ioBroker.StateValue | undefined,
+        value: ioBroker.StateValue | ioBroker.Translated | undefined,
         unit?: string,
     ): void {
         if (value === undefined || value === null || value === '') {
@@ -488,7 +458,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
         items[key] = {
             type: 'staticInfo',
             label,
-            data: typeof value === 'object' ? JSON.stringify(value) : value,
+            data: value,
             unit,
             xs: 12,
             sm: 6,
@@ -498,49 +468,38 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
     private async getCameraDetails(camera: OwnRingCamera): Promise<Record<string, ConfigItemAny>> {
         const info = `${camera.deviceId}.${CHANNEL_NAME_INFO}`;
         const items: Record<string, ConfigItemAny> = {};
-        this.addInfo(items, 'model', tr('Model', 'Modell'), camera.model);
-        this.addInfo(items, 'firmware', 'Firmware', await this.readState(`${info}.firmware`));
-        this.addInfo(items, 'wifi', tr('WiFi', 'WLAN'), await this.readState(`${info}.wifi_name`));
-        this.addInfo(
-            items,
-            'signal',
-            tr('Signal strength', 'Signalstärke'),
-            await this.readState(`${info}.latest_signal_strength`),
-            'dBm',
-        );
+        this.addInfo(items, 'model', DM_TEXT.model, camera.model);
+        this.addInfo(items, 'firmware', DM_TEXT.firmware, await this.readState(`${info}.firmware`));
+        this.addInfo(items, 'wifi', DM_TEXT.wifi, await this.readState(`${info}.wifi_name`));
+        this.addInfo(items, 'signal', DM_TEXT.signal, await this.readState(`${info}.latest_signal_strength`), 'dBm');
         if (camera.hasBattery) {
             const battery: ioBroker.StateValue | undefined = await this.readState(`${info}.battery_percentage`);
-            this.addInfo(items, 'battery', tr('Battery', 'Akku'), battery === -1 ? undefined : battery, '%');
+            this.addInfo(items, 'battery', DM_TEXT.battery, battery === -1 ? undefined : battery, '%');
             const second: ioBroker.StateValue | undefined = await this.readState(`${info}.second_battery_percentage`);
-            this.addInfo(
-                items,
-                'battery2',
-                tr('Second battery', 'Zweiter Akku'),
-                second === -1 ? undefined : second,
-                '%',
-            );
+            this.addInfo(items, 'battery2', DM_TEXT.secondBattery, second === -1 ? undefined : second, '%');
         }
         const history = `${camera.deviceId}.${CHANNEL_NAME_HISTORY}`;
         const lastEvent: ioBroker.StateValue | undefined = await this.readState(`${history}.kind`);
         if (lastEvent) {
             const at: string = this.formatTime(await this.readState(`${history}.created_at`));
-            this.addInfo(
-                items,
-                'lastEvent',
-                tr('Last event', 'Letztes Ereignis'),
-                at ? `${lastEvent}, ${at}` : lastEvent,
-            );
+            this.addInfo(items, 'lastEvent', DM_TEXT.lastEvent, at ? `${lastEvent}, ${at}` : lastEvent);
         }
 
-        await this.addRecording(items, 'snapshot', TEXT.snapshot, `${camera.deviceId}.${CHANNEL_NAME_SNAPSHOT}`, true);
+        await this.addRecording(
+            items,
+            'snapshot',
+            DM_TEXT.snapshot,
+            `${camera.deviceId}.${CHANNEL_NAME_SNAPSHOT}`,
+            true,
+        );
         await this.addRecording(
             items,
             'hdSnapshot',
-            TEXT.hdSnapshot,
+            DM_TEXT.hdSnapshot,
             `${camera.deviceId}.${CHANNEL_NAME_HDSNAPSHOT}`,
             true,
         );
-        await this.addRecording(items, 'video', TEXT.video, `${camera.deviceId}.${CHANNEL_NAME_LIVESTREAM}`, false);
+        await this.addRecording(items, 'video', DM_TEXT.video, `${camera.deviceId}.${CHANNEL_NAME_LIVESTREAM}`, false);
         return items;
     }
 
@@ -558,7 +517,7 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
         }
         const moment: ioBroker.StateValue | undefined = await this.readState(`${channel}.moment`);
         const at: string = this.formatTime(moment);
-        const title: ioBroker.Translated = at ? tr(`${label.en}, ${at}`, `${label.de}, ${at}`) : label;
+        const title: ioBroker.Translated = at ? mapText(label, (text: string): string => `${text}, ${at}`) : label;
         if (isImage) {
             items[`${key}Header`] = { type: 'header', text: title, size: 5, newLine: true, xs: 12 };
             items[key] = this.getImageItem(url, typeof moment === 'number' ? moment : Date.now());
@@ -570,28 +529,31 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
     private async getIntercomDetails(intercom: OwnRingIntercom): Promise<Record<string, ConfigItemAny>> {
         const info = `${intercom.deviceId}.${CHANNEL_NAME_INFO}`;
         const items: Record<string, ConfigItemAny> = {};
-        this.addInfo(items, 'model', tr('Model', 'Modell'), intercom.model);
-        this.addInfo(items, 'firmware', 'Firmware', await this.readState(`${info}.firmware`));
+        this.addInfo(items, 'model', DM_TEXT.model, intercom.model);
+        this.addInfo(items, 'firmware', DM_TEXT.firmware, await this.readState(`${info}.firmware`));
         const battery: ioBroker.StateValue | undefined = await this.readState(`${info}.battery_percentage`);
-        this.addInfo(items, 'battery', tr('Battery', 'Akku'), battery === -1 ? undefined : battery, '%');
+        this.addInfo(items, 'battery', DM_TEXT.battery, battery === -1 ? undefined : battery, '%');
         return items;
     }
 
     private async getLocationDetails(location: OwnRingLocation): Promise<Record<string, ConfigItemAny>> {
         const items: Record<string, ConfigItemAny> = {};
         this.addInfo(items, 'id', 'ID', location.id);
+        const mode: ioBroker.StateValue | undefined = await this.readState(
+            `${location.fullId}.${STATE_ID_LOCATIONMODE}`,
+        );
         this.addInfo(
             items,
             'mode',
-            tr('Mode', 'Modus'),
-            await this.readState(`${location.fullId}.${STATE_ID_LOCATIONMODE}`),
+            DM_TEXT.mode,
+            typeof mode === 'string' && SELECTABLE_LOCATION_MODES.includes(mode) ? LOCATION_MODE_TEXT[mode] : mode,
         );
         const client: RingApiClient | undefined = this.adapter.ringClient;
         if (client) {
             const count: number = [...client.allCameras, ...client.allIntercoms].filter(
                 (device: OwnRingDevice): boolean => device.locationId === location.fullId,
             ).length;
-            this.addInfo(items, 'devices', tr('Devices', 'Geräte'), count);
+            this.addInfo(items, 'devices', DM_TEXT.devices, count);
         }
         return items;
     }
