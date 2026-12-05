@@ -62,6 +62,19 @@
     "mode": "daemon",
     "name": "ring",
     "news": {
+      "7.3.0": {
+        "en": "* Locations, cameras and intercoms are shown in the device manager of the admin: status, buttons for snapshot, HD snapshot and video, switches for light and siren, \"Open door\" for intercoms\n* Support for the Battery Doorbell Pro (2nd gen.): its objects are created under cocoa_… now instead of unknown_…, the old unknown_… objects can be deleted\n* Dependencies have been updated",
+        "de": "* Standorte, Kameras und Intercoms werden im Geräte-Manager des Admins angezeigt: Status, Buttons für Schnappschuss, HD-Schnappschuss und Video, Schalter für Licht und Sirene, \"Tür öffnen\" für Intercoms\n* Unterstützung für die Battery Doorbell Pro (2. Gen.): Ihre Objekte werden jetzt unter cocoa_… statt unknown_… angelegt, die alten unknown_…-Objekte können gelöscht werden\n* Abhängigkeiten wurden aktualisiert",
+        "ru": "* Местоположения, камеры и домофоны отображаются в менеджере устройств админа: статус, кнопки для снимка, HD-снимка и видео, переключатели света и сирены, \"Открыть дверь\" для домофонов\n* Поддержка Battery Doorbell Pro (2-го поколения): её объекты теперь создаются в cocoa_… вместо unknown_…, старые объекты unknown_… можно удалить\n* Зависимости обновлены",
+        "pt": "* Locais, câmeras e intercomunicadores são exibidos no gerenciador de dispositivos do admin: status, botões para instantâneo, instantâneo HD e vídeo, interruptores para luz e sirene, \"Abrir porta\" para intercomunicadores\n* Suporte para a Battery Doorbell Pro (2ª geração): seus objetos agora são criados em cocoa_… em vez de unknown_…, os antigos objetos unknown_… podem ser excluídos\n* As dependências foram atualizadas",
+        "nl": "* Locaties, camera's en intercoms worden getoond in de apparaatbeheerder van de admin: status, knoppen voor momentopname, HD-momentopname en video, schakelaars voor licht en sirene, \"Deur openen\" voor intercoms\n* Ondersteuning voor de Battery Doorbell Pro (2e generatie): de objecten worden nu onder cocoa_… in plaats van unknown_… aangemaakt, de oude unknown_…-objecten kunnen worden verwijderd\n* Afhankelijkheden zijn bijgewerkt",
+        "fr": "* Les lieux, caméras et interphones sont affichés dans le gestionnaire d'appareils de l'admin : état, boutons pour instantané, instantané HD et vidéo, interrupteurs pour lumière et sirène, \"Ouvrir la porte\" pour les interphones\n* Prise en charge de la Battery Doorbell Pro (2e génération) : ses objets sont désormais créés sous cocoa_… au lieu de unknown_…, les anciens objets unknown_… peuvent être supprimés\n* Les dépendances ont été mises à jour",
+        "it": "* Luoghi, telecamere e citofoni vengono mostrati nel gestore dispositivi dell'admin: stato, pulsanti per istantanea, istantanea HD e video, interruttori per luce e sirena, \"Apri la porta\" per i citofoni\n* Supporto per la Battery Doorbell Pro (2ª generazione): i suoi oggetti vengono ora creati sotto cocoa_… invece di unknown_…, i vecchi oggetti unknown_… possono essere eliminati\n* Le dipendenze sono state aggiornate",
+        "es": "* Las ubicaciones, cámaras e intercomunicadores se muestran en el gestor de dispositivos del admin: estado, botones para instantánea, instantánea HD y vídeo, interruptores para luz y sirena, \"Abrir la puerta\" para los intercomunicadores\n* Compatibilidad con el Battery Doorbell Pro (2.ª generación): sus objetos se crean ahora en cocoa_… en lugar de unknown_…, los antiguos objetos unknown_… se pueden eliminar\n* Se han actualizado las dependencias",
+        "pl": "* Lokalizacje, kamery i domofony są wyświetlane w menedżerze urządzeń admina: stan, przyciski zdjęcia, zdjęcia HD i wideo, przełączniki światła i syreny, \"Otwórz drzwi\" dla domofonów\n* Obsługa Battery Doorbell Pro (2. generacji): jej obiekty są teraz tworzone w cocoa_… zamiast unknown_…, stare obiekty unknown_… można usunąć\n* Zaktualizowano zależności",
+        "uk": "* Локації, камери та домофони відображаються в менеджері пристроїв адміна: стан, кнопки для знімка, HD-знімка та відео, перемикачі світла й сирени, \"Відчинити двері\" для домофонів\n* Підтримка Battery Doorbell Pro (2-го покоління): її об'єкти тепер створюються в cocoa_… замість unknown_…, старі об'єкти unknown_… можна видалити\n* Залежності оновлено",
+        "zh-cn": "* 地点、摄像头和对讲机现在显示在管理界面的设备管理器中：状态，快照、高清快照和视频按钮，灯光和警报器开关，以及对讲机的\"开门\"\n* 支持 Battery Doorbell Pro（第二代）：其对象现在创建在 cocoa_… 下，而不是 unknown_…，旧的 unknown_… 对象可以删除\n* 依赖项已更新"
+      },
       "7.2.0": {
         "en": "* Repeated push notifications from Ring are ignored now: Events.doorbell and Events.motion no longer flap after a single event, and no additional snapshots or recordings are taken\n* The adapter really starts now when the image library sharp cannot be loaded (7.1.0 still crashed); snapshots then get no text overlay and HD snapshots are not sharpened\n* Livestreams without text overlay are no longer re-encoded, which saves a lot of CPU and avoids artifacts on weak systems\n* Auto save: \"1 hour\" did not work and \"1 day\" ran every minute. The former \"1 day\" option is shown as \"12 hours\" now, \"1 day\" is a new option\n* Old files are deleted now also when the ioBroker files are stored in Redis\n* locationMode follows the mode of a Ring Alarm system\n* Cameras with two batteries get Info.second_battery_percentage and Info.second_battery_percentage_category\n* Dependencies have been updated",
         "de": "* Wiederholte Push-Nachrichten von Ring werden jetzt ignoriert: Events.doorbell und Events.motion flattern nach einem einzelnen Ereignis nicht mehr, und es entstehen keine zusätzlichen Snapshots oder Aufnahmen\n* Der Adapter startet jetzt wirklich, wenn die Bildbibliothek sharp nicht geladen werden kann (7.1.0 stürzte noch ab); Snapshots bekommen dann keinen Text und HD-Snapshots werden nicht nachgeschärft\n* Livestreams ohne Textüberlagerung werden nicht mehr neu kodiert - das spart viel CPU und vermeidet Bildfehler auf schwachen Systemen\n* Automatisches Speichern: \"1 Stunde\" funktionierte nicht und \"1 Tag\" lief jede Minute. Die bisherige Option \"1 Tag\" heißt jetzt \"12 Stunden\", \"1 Tag\" ist neu\n* Alte Dateien werden jetzt auch gelöscht, wenn die ioBroker-Dateien in Redis liegen\n* locationMode folgt dem Modus einer Ring-Alarmanlage\n* Kameras mit zwei Akkus erhalten Info.second_battery_percentage und Info.second_battery_percentage_category\n* Abhängigkeiten wurden aktualisiert",
@@ -139,19 +152,6 @@
         "pl": "#820 Obsługa Node.js 22",
         "uk": "#820 Підтримка Node.js 22",
         "zh-cn": "#820 支持 Node.js 22"
-      },
-      "6.3.0": {
-        "en": "#768 Add df_doorbell_clownfish\n#738 Add stickup_cam_medusa\n#685 Add cocoa_doorbell_v3",
-        "de": "#768 df_doorbell_clownfish hinzugefügt\n#738 stickup_cam_medusa hinzugefügt\n#685 cocoa_doorbell_v3 hinzugefügt",
-        "ru": "#768 Добавлен df_doorbell_clownfish\n#738 Добавлен stickup_cam_medusa\n#685 Добавлен cocoa_doorbell_v3",
-        "pt": "#768 Adicionado df_doorbell_clownfish\n#738 Adicionado stickup_cam_medusa\n#685 Adicionado cocoa_doorbell_v3",
-        "nl": "#768 df_doorbell_clownfish toegevoegd\n#738 stickup_cam_medusa toegevoegd\n#685 cocoa_doorbell_v3 toegevoegd",
-        "fr": "#768 Ajout de df_doorbell_clownfish\n#738 Ajout de stickup_cam_medusa\n#685 Ajout de cocoa_doorbell_v3",
-        "it": "#768 Aggiunto df_doorbell_clownfish\n#738 Aggiunto stickup_cam_medusa\n#685 Aggiunto cocoa_doorbell_v3",
-        "es": "#768 Se añadió df_doorbell_clownfish\n#738 Se añadió stickup_cam_medusa\n#685 Se añadió cocoa_doorbell_v3",
-        "pl": "#768 Dodano df_doorbell_clownfish\n#738 Dodano stickup_cam_medusa\n#685 Dodano cocoa_doorbell_v3",
-        "uk": "#768 Додано df_doorbell_clownfish\n#738 Додано stickup_cam_medusa\n#685 Додано cocoa_doorbell_v3",
-        "zh-cn": "#768 新增 df_doorbell_clownfish\n#738 新增 stickup_cam_medusa\n#685 新增 cocoa_doorbell_v3"
       }
     },
     "platform": "Javascript/Node.js",
@@ -175,7 +175,7 @@
       "zh-cn": "环 圈"
     },
     "type": "hardware",
-    "version": "7.2.0",
+    "version": "7.3.0",
     "globalDependencies": [
       {
         "admin": ">=7.7.22"

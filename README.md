@@ -92,8 +92,8 @@ Install this adapter using ioBroker repositories.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
-- (GermanBluefox) Added support for device type `cocoa_doorbell_v6` (Battery Doorbell Pro 2nd Gen) (#1074)
+### 7.3.0 (2026-12-05)
+- (GermanBluefox) Added support for device type `cocoa_doorbell_v6` (Battery Doorbell Pro 2nd Gen). Its objects are created under `cocoa_<id>` now instead of `unknown_<id>`; the old `unknown_<id>` objects can be deleted (#1074)
 - (bluefox) Dependencies have been updated (sharp 0.35.6; in the admin tab MUI 9.6, gui-components 10.4.10)
 - (bluefox) The devices are shown in the device manager of the admin now: locations with their mode, cameras with connection, battery and WiFi status, buttons for snapshot, HD snapshot and video, switches for light and siren, intercoms with "open door". The details show the last snapshots
 
