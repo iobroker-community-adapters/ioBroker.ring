@@ -127,6 +127,8 @@ export class OwnRingCamera extends OwnRingDevice {
     private _lastLiveStreamTimestamp: number = 0;
     private _lastSnapShotUrl: string = '';
     private _lastSnapshotTimestamp: number = 0;
+    /** Local time the last snapshot was stored; _lastSnapshotTimestamp is Ring's time of the image */
+    private _snapshotStoredAt: number = 0;
     private _snapshotCount: number = 0;
     private _lastHDSnapShotUrl: string = '';
     private _lastHDSnapshotTimestamp: number = 0;
@@ -192,6 +194,46 @@ export class OwnRingCamera extends OwnRingDevice {
         this.updateHistory().catch(e => this.catcher("Couldn't update History.", e));
         this.autoSched();
         this.subscribeToEvents().catch(e => this.catcher("Couldn't subscribe to events.", e));
+    }
+
+    public get isOffline(): boolean {
+        return this._ringDevice.isOffline;
+    }
+
+    public get model(): string {
+        return this._ringDevice.model;
+    }
+
+    public get hasLight(): boolean {
+        return this._ringDevice.hasLight;
+    }
+
+    public get hasSiren(): boolean {
+        return this._ringDevice.hasSiren;
+    }
+
+    public get hasBattery(): boolean {
+        return this._ringDevice.hasBattery;
+    }
+
+    public get isDoorbell(): boolean {
+        return this._ringDevice.isDoorbot || String(this._ringDevice.deviceType).includes('doorbell');
+    }
+
+    /**
+     * `storedAt` changes only when a recording was really written, so a caller can tell success from
+     * failure: the take...() methods log their problems and resolve anyway. Both values are lost on restart.
+     */
+    public get lastSnapshot(): { url: string; storedAt: number } {
+        return { url: this._lastSnapShotUrl, storedAt: this._snapshotStoredAt };
+    }
+
+    public get lastHDSnapshot(): { url: string; storedAt: number } {
+        return { url: this._lastHDSnapShotUrl, storedAt: this._lastHDSnapshotTimestamp };
+    }
+
+    public get lastLivestream(): { url: string; storedAt: number } {
+        return { url: this._lastLiveStreamUrl, storedAt: this._lastLiveStreamTimestamp };
     }
 
     public async startLivestream(duration?: number): Promise<void> {
@@ -523,6 +565,7 @@ export class OwnRingCamera extends OwnRingDevice {
         }
         this.silly(`Writing Snapshot (Length: ${image.length}) to "${fullPath}"`);
         await FileService.writeFile(fullPath, image_txt, this._adapter);
+        this._snapshotStoredAt = Date.now();
         await this.updateSnapshotObject();
         this.debug(`Done creating snapshot to ${fullPath}`);
     }
@@ -823,7 +866,7 @@ export class OwnRingCamera extends OwnRingDevice {
         // Created on start and not only with the first push event: without a working push connection
         // they would never appear, and scripts could not subscribe to them before the first event.
         await this._adapter.initEventState(`${this.eventsChannelId}.motion`, COMMON_MOTION);
-        if (this._ringDevice.isDoorbot || String(this._ringDevice.deviceType).includes('doorbell')) {
+        if (this.isDoorbell) {
             await this._adapter.initEventState(`${this.eventsChannelId}.doorbell`, COMMON_EVENTS_DOORBELL);
         }
 
