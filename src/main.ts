@@ -9,6 +9,7 @@ import {
     type AdapterOptions,
     getAbsoluteInstanceDataDir,
     getAbsoluteDefaultDataDir,
+    I18n,
 } from '@iobroker/adapter-core';
 import path from 'node:path';
 import schedule from 'node-schedule';
@@ -17,10 +18,13 @@ import type { SunTimes } from 'suncalc' with {
 };
 
 import { RingApiClient } from './lib/ringApiClient';
+import { RingDeviceManagement } from './lib/ringDeviceManagement';
 import { FileService } from './lib/services/file-service';
 
 export class RingAdapter extends Adapter {
     private apiClient: RingApiClient | undefined;
+    /** Answers the `dm:` messages of the device manager in the admin, it registers its own message handler */
+    public readonly deviceManagement: RingDeviceManagement;
     public static isWindows: boolean = process.platform.startsWith('win');
     private states: { [id: string]: ioBroker.StateValue } = {};
     private readonly scheduledJobs: schedule.Job[] = [];
@@ -39,6 +43,10 @@ export class RingAdapter extends Adapter {
     public get Sunset(): number {
         return this.sunset;
     }
+    /** undefined before onReady() */
+    public get ringClient(): RingApiClient | undefined {
+        return this.apiClient;
+    }
 
     public constructor(options: Partial<AdapterOptions> = {}) {
         options.systemConfig = true;
@@ -52,6 +60,7 @@ export class RingAdapter extends Adapter {
         // this.on("objectChange", this.onObjectChange.bind(this));
         // this.on("message", this.onMessage.bind(this));
         this.on('unload', this.onUnload.bind(this));
+        this.deviceManagement = new RingDeviceManagement(this);
     }
 
     public static getSplitIds(id: string): { device: string; channel: string; stateName: string } {
@@ -217,6 +226,8 @@ export class RingAdapter extends Adapter {
      * Is called when databases are connected and adapter received configuration.
      */
     private async onReady(): Promise<void> {
+        // the texts of the device manager, from admin/i18n (this file runs from build/)
+        await I18n.init(path.join(__dirname, '..', 'admin'), this);
         // Initialize your adapter here
         // The adapters config (in the instance object everything under the attribute "native") is accessible via
         // this.config:

@@ -50,6 +50,7 @@ The integration test aborts if a js-controller is already running on the machine
 | `src/lib/ownRingCamera.ts` | the big one: every camera/doorbell feature (events, snapshots, livestream, light, siren) |
 | `src/lib/ownRingIntercom.ts` | intercom handsets (ding event, unlock) |
 | `src/lib/ownRingLocation.ts` | a Ring location and its alarm mode |
+| `src/lib/ringDeviceManagement.ts` | the device manager (`@iobroker/dm-utils`): lists locations, cameras, intercoms; switches write commands (ack=false) to the existing states. Its texts are the `dm_*` keys of `admin/i18n/*.json`, loaded by `I18n.init()` in `onReady()` |
 | `src/lib/services/` | file paths, image processing (sharp/ffmpeg), text formatting, event throttling |
 | `src/lib/constants.ts` | every `ioBroker.StateCommon` definition and state-id constant |
 | `src/lib/adapter-config.d.ts` | augments `ioBroker.AdapterConfig` |

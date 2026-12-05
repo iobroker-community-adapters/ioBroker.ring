@@ -24,6 +24,18 @@ export class RingApiClient {
 
     private _locations: { [id: string]: OwnRingLocation } = {};
 
+    public get allCameras(): OwnRingCamera[] {
+        return Object.values(this.cameras);
+    }
+
+    public get allIntercoms(): OwnRingIntercom[] {
+        return Object.values(this.intercoms);
+    }
+
+    public getDevice(deviceId: string): OwnRingDevice | undefined {
+        return this.cameras[deviceId] ?? this.intercoms[deviceId];
+    }
+
     public validateRefreshToken(): boolean {
         const token: string = this.adapter.config.refreshtoken;
         if (!token || token === '') {

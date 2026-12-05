@@ -157,6 +157,9 @@
     "platform": "Javascript/Node.js",
     "readme": "https://github.com/iobroker-community-adapters/ioBroker.ring/blob/master/README.md",
     "supportCustoms": false,
+    "supportedMessages": {
+      "deviceManager": true
+    },
     "tier": 2,
     "titleLang": {
       "en": "ring",
