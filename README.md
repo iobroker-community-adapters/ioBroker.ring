@@ -94,6 +94,7 @@ Install this adapter using ioBroker repositories.
 -->
 ### **WORK IN PROGRESS**
 - (GermanBluefox) Added support for device type `cocoa_doorbell_v6` (Battery Doorbell Pro 2nd Gen) (#1074)
+- (bluefox) Dependencies have been updated (sharp 0.35.6; in the admin tab MUI 9.6, gui-components 10.4.10)
 
 ### 7.2.0 (2026-11-28)
 - (bluefox) `ring-client-api` is required as `^15.0.0-beta.0` now instead of exactly `15.0.0-beta.0`, so the stable 15.x is used as soon as it is released
