@@ -9,6 +9,7 @@ import {
     type AdapterOptions,
     getAbsoluteInstanceDataDir,
     getAbsoluteDefaultDataDir,
+    I18n,
 } from '@iobroker/adapter-core';
 import path from 'node:path';
 import schedule from 'node-schedule';
@@ -225,6 +226,8 @@ export class RingAdapter extends Adapter {
      * Is called when databases are connected and adapter received configuration.
      */
     private async onReady(): Promise<void> {
+        // the texts of the device manager, from admin/i18n (this file runs from build/)
+        await I18n.init(path.join(__dirname, '..', 'admin'), this);
         // Initialize your adapter here
         // The adapters config (in the instance object everything under the attribute "native") is accessible via
         // this.config:
