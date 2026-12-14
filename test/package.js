@@ -4,12 +4,53 @@ const { tests } = require('@iobroker/testing');
 // Validate the package files
 tests.packageFiles(path.join(__dirname, '..'));
 
-// Regression guard: ring-client-api must actually load the fixed FCM decryption package,
-// including when npm places a separate receiver version in a nested node_modules folder.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { createRequire } = require('node:module');
 
+describe('Camera push notifications', () => {
+    const { CameraNotificationFilter } = require('tsx/cjs/api').require(
+        '../src/lib/services/duplicate-filter.ts',
+        __filename,
+    );
+    const motion = 'com.ring.pn.live-event.motion';
+    const press = 'com.ring.pn.live-event.ding';
+    const ignored = { motion: false, doorbell: false, notify: false };
+
+    it('delivers the first button press after motion with the same ID without recording twice', () => {
+        const filter = new CameraNotificationFilter(60000);
+        assert.deepEqual(filter.check('event-a', motion), { motion: true, doorbell: false, notify: true });
+        assert.deepEqual(filter.check('event-a', motion), ignored);
+        assert.deepEqual(filter.check('event-a', press), { motion: false, doorbell: true, notify: false });
+        assert.deepEqual(filter.check('event-a', press), ignored);
+        assert.deepEqual(filter.check('event-a', motion), ignored);
+    });
+
+    it('keeps press-first events independent across IDs and cameras', () => {
+        const filter = new CameraNotificationFilter(60000);
+        const other = new CameraNotificationFilter(60000);
+        const firstPress = { motion: false, doorbell: true, notify: true };
+        assert.deepEqual(filter.check('event-a', press), firstPress);
+        assert.deepEqual(filter.check('event-a', motion), ignored);
+        assert.deepEqual(filter.check('event-a', press), ignored);
+        assert.deepEqual(filter.check('event-b', press), firstPress);
+        assert.deepEqual(other.check('event-a', press), firstPress);
+    });
+
+    it('preserves the existing behavior for empty and expired IDs', () => {
+        const filter = new CameraNotificationFilter(60000);
+        const expired = new CameraNotificationFilter(0);
+        for (const id of [undefined, '']) {
+            filter.check(id, motion);
+            assert.deepEqual(filter.check(id, press), { motion: false, doorbell: true, notify: true });
+        }
+        expired.check('event-a', press);
+        assert.deepEqual(expired.check('event-a', press), { motion: false, doorbell: true, notify: true });
+    });
+});
+
+// Regression guard: ring-client-api must actually load the fixed FCM decryption package,
+// including when npm places a separate receiver version in a nested node_modules folder.
 describe('FCM push notifications (#1056)', () => {
     it('uses @eneris/push-receiver >= 4.3.1 as resolved by ring-client-api', () => {
         const ringRequire = createRequire(require.resolve('ring-client-api'));

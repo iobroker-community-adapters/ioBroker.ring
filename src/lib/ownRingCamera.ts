@@ -90,16 +90,10 @@ import type { StreamingSession } from 'ring-client-api/streaming/streaming-sessi
 };
 import type { PathInfo } from './services/path-info';
 import { EventBlocker } from './services/event-blocker';
-import { DuplicateFilter } from './services/duplicate-filter';
+import { CameraNotificationFilter } from './services/duplicate-filter';
 import { ImageService } from './services/image-service';
 import { TextService } from './services/text-service';
 
-/**
- * Values of ring-client-api's `PushNotificationAction.Motion` / `.Ding`. Spelled out because the
- * module is ESM only and its values are not available synchronously in this CommonJS build.
- */
-const PUSH_CATEGORY_MOTION = 'com.ring.pn.live-event.motion';
-const PUSH_CATEGORY_DING = 'com.ring.pn.live-event.ding';
 /** Ring repeats a notification for 25 minutes and longer (#711), an hour covers that with margin */
 const REPEATED_NOTIFICATION_MEMORY_MS = 60 * 60 * 1000;
 
@@ -141,7 +135,7 @@ export class OwnRingCamera extends OwnRingDevice {
     private _notifyEventBlocker: EventBlocker;
     private _doorbellEventBlocker: EventBlocker;
     /** Kept across updateByDevice(), a reconnect is exactly when repeated notifications arrive */
-    private readonly _notificationFilter: DuplicateFilter = new DuplicateFilter(REPEATED_NOTIFICATION_MEMORY_MS);
+    private readonly _notificationFilter = new CameraNotificationFilter(REPEATED_NOTIFICATION_MEMORY_MS);
     /** undefined until known whether the second battery states exist, see updateSecondBatteryObject() */
     private _hasSecondBattery: boolean | undefined;
     private _state: EventState = EventState.Idle;
@@ -1086,18 +1080,20 @@ export class OwnRingCamera extends OwnRingDevice {
 
     private onPushNotification(ding: PushNotificationDingV2): void {
         const dingId: string | undefined = ding?.data?.event?.ding?.id;
-        if (this._notificationFilter.isDuplicate(dingId)) {
+        const { motion, doorbell, notify } = this._notificationFilter.check(dingId, ding?.android_config?.category);
+        if (!notify && !doorbell) {
             this.debug(`Ignoring repeated push notification for ding ${dingId}`);
             return;
         }
         // Same order as ring-client-api emitted them before: motion, doorbell, notification
-        const category: string | undefined = ding?.android_config?.category;
-        if (category === PUSH_CATEGORY_MOTION) {
+        if (motion) {
             this.onMotion(true).catch(e => this.catcher('Cannot react on motion', e));
-        } else if (category === PUSH_CATEGORY_DING) {
+        } else if (doorbell) {
             this.onDoorbell(ding).catch(e => this.catcher('Cannot react on doorbell', e));
         }
-        this.onNotify(ding).catch(e => this.catcher('Cannot react on notification', e));
+        if (notify) {
+            this.onNotify(ding).catch(e => this.catcher('Cannot react on notification', e));
+        }
     }
 
     private async updateDeviceInfoObject(data: CameraData): Promise<void> {
