@@ -2,8 +2,7 @@
  * Remembers ids for a while and reports an id that shows up again within that time.
  *
  * Ring delivers the same push notification several times, sometimes over 20 minutes and more, and
- * ring-client-api passes every copy on (#548, #711, #632). All copies carry the same ding id, so a
- * notification can only be told apart from a repeated one by that id - a time based block cannot.
+ * ring-client-api passes every copy on (#548, #711, #632). All copies carry the same ding id.
  */
 export class DuplicateFilter {
     private readonly _seen: Map<string, number> = new Map();
@@ -32,5 +31,30 @@ export class DuplicateFilter {
         }
         this._seen.set(key, now);
         return false;
+    }
+}
+
+// PushNotificationAction is only available as an ESM import in ring-client-api.
+const PUSH_CATEGORY_MOTION = 'com.ring.pn.live-event.motion';
+const PUSH_CATEGORY_DING = 'com.ring.pn.live-event.ding';
+
+/** Ring can reuse the motion event's ID when the visitor presses the doorbell. */
+export class CameraNotificationFilter {
+    private readonly _events: DuplicateFilter;
+    private readonly _presses: DuplicateFilter;
+
+    public constructor(memoryMs: number) {
+        this._events = new DuplicateFilter(memoryMs);
+        this._presses = new DuplicateFilter(memoryMs);
+    }
+
+    public check(
+        id: string | undefined,
+        category: string | undefined,
+    ): { motion: boolean; doorbell: boolean; notify: boolean } {
+        // Record media once per event. Only an actual button press consumes the press ID.
+        const notify = !this._events.isDuplicate(id);
+        const doorbell = category === PUSH_CATEGORY_DING && !this._presses.isDuplicate(id);
+        return { motion: notify && category === PUSH_CATEGORY_MOTION, doorbell, notify };
     }
 }
