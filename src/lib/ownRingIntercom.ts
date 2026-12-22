@@ -6,7 +6,9 @@ import type { OwnRingLocation } from './ownRingLocation';
 import type { RingAdapter } from '../main';
 import type { RingApiClient } from './ringApiClient';
 import { EventBlocker } from './services/event-blocker';
+import { IntercomAudioPlayer } from './services/intercom-audio-player';
 import {
+    CHANNEL_NAME_AUDIO,
     CHANNEL_NAME_EVENTS,
     CHANNEL_NAME_INFO,
     COMMON_DEBUG_REQUEST,
@@ -17,14 +19,20 @@ import {
     COMMON_INFO_BATTERY_PERCENTAGE,
     COMMON_INFO_BATTERY_PERCENTAGE_CATEGORY,
     COMMON_INFO_FIRMWARE,
+    COMMON_INTERCOM_AUDIO_ERROR,
+    COMMON_INTERCOM_AUDIO_FILE,
+    COMMON_INTERCOM_AUDIO_PLAYING,
     COMMON_INTERCOM_UNLOCK_REQUEST,
     STATE_ID_DEBUG_REQUEST,
+    STATE_ID_INTERCOM_AUDIO_FILE,
     STATE_ID_INTERCOM_UNLOCK,
 } from './constants';
 
 export class OwnRingIntercom extends OwnRingDevice {
     private readonly infoChannelId: string;
     private readonly eventsChannelId: string;
+    private readonly audioChannelId: string;
+    private readonly _audioPlayer: IntercomAudioPlayer;
     private _ringIntercom: RingIntercom;
     private _dingEventBlocker: EventBlocker;
 
@@ -51,6 +59,8 @@ export class OwnRingIntercom extends OwnRingDevice {
         this._ringIntercom = ringDevice;
         this.infoChannelId = `${this.fullId}.${CHANNEL_NAME_INFO}`;
         this.eventsChannelId = `${this.fullId}.${CHANNEL_NAME_EVENTS}`;
+        this.audioChannelId = `${this.fullId}.${CHANNEL_NAME_AUDIO}`;
+        this._audioPlayer = new IntercomAudioPlayer(this._adapter, apiClient, this.shortId);
 
         // Create the device object tree in ioBroker
         this.recreateDeviceObjectTree().catch(e => this._adapter.log.error(e));
@@ -106,6 +116,31 @@ export class OwnRingIntercom extends OwnRingDevice {
         }
     }
 
+    /** Plays a file of the ioBroker storage at the door; resolves to false if that failed (the reason is logged) */
+    public async playAudio(file: string): Promise<boolean> {
+        if (this._audioPlayer.isPlaying) {
+            this.warn(`Ignoring announcement "${file}", another one is still being played.`);
+            return false;
+        }
+        this.info(`Playing "${file}" at the door.`);
+        await this._adapter.upsertState(`${this.audioChannelId}.playing`, COMMON_INTERCOM_AUDIO_PLAYING, true);
+        let error = '';
+        try {
+            await this._audioPlayer.play(this._ringIntercom, file);
+            this.debug(`Finished playing "${file}".`);
+        } catch (e: any) {
+            error = e?.message ?? `${e}`;
+            this.warn(`Couldn't play "${file}": ${error}`);
+        }
+        await this._adapter.upsertState(`${this.audioChannelId}.last_error`, COMMON_INTERCOM_AUDIO_ERROR, error);
+        await this._adapter.upsertState(`${this.audioChannelId}.playing`, COMMON_INTERCOM_AUDIO_PLAYING, false);
+        return error === '';
+    }
+
+    public stopAudio(): void {
+        this._audioPlayer.stop();
+    }
+
     public async processUserInput(channelID: string, stateID: string, state: ioBroker.State): Promise<void> {
         switch (channelID) {
             case '': {
@@ -136,6 +171,24 @@ export class OwnRingIntercom extends OwnRingDevice {
                     default:
                         this.error(`Unknown State/Switch with channel "${channelID}" and state "${stateID}"`);
                 }
+                return;
+            }
+            case CHANNEL_NAME_AUDIO: {
+                if (stateID !== STATE_ID_INTERCOM_AUDIO_FILE) {
+                    this.error(`Unknown State/Switch with channel "${channelID}" and state "${stateID}"`);
+                    return;
+                }
+                const file: string = `${state.val ?? ''}`.trim();
+                if (file) {
+                    void this.playAudio(file);
+                }
+                await this._adapter.upsertState(
+                    `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_FILE}`,
+                    COMMON_INTERCOM_AUDIO_FILE,
+                    '',
+                    true,
+                    true, // the cached value is already '', this forces the reset
+                );
                 return;
             }
             default:
@@ -179,6 +232,14 @@ export class OwnRingIntercom extends OwnRingDevice {
             native: {},
         });
 
+        await this._adapter.setObjectNotExistsAsync(`${this.fullId}.${CHANNEL_NAME_AUDIO}`, {
+            type: 'channel',
+            common: {
+                name: `Announcements at the door`,
+            },
+            native: {},
+        });
+
         // Create states in the Info channel
         await this._adapter.upsertState(`${this.infoChannelId}.id`, COMMON_INFO_ID, this._ringIntercom.data.device_id);
         await this._adapter.upsertState(`${this.infoChannelId}.kind`, COMMON_INFO_KIND, this._ringIntercom.data.kind);
@@ -208,6 +269,17 @@ export class OwnRingIntercom extends OwnRingDevice {
 
         // Create states in the Events channel
         await this._adapter.upsertState(`${this.eventsChannelId}.ding`, COMMON_EVENTS_INTERCOM_DING, false);
+
+        // Create states in the Audio channel
+        await this._adapter.upsertState(
+            `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_FILE}`,
+            COMMON_INTERCOM_AUDIO_FILE,
+            '',
+            true,
+            true,
+        );
+        await this._adapter.upsertState(`${this.audioChannelId}.playing`, COMMON_INTERCOM_AUDIO_PLAYING, false);
+        await this._adapter.upsertState(`${this.audioChannelId}.last_error`, COMMON_INTERCOM_AUDIO_ERROR, '');
 
         // Create states for debug and unlock requests
         await this._adapter.upsertState(

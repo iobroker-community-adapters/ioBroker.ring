@@ -87,6 +87,15 @@ Install this adapter using ioBroker repositories.
 >[!NOTE]
 > This adapter does not support installation from GitHub.
 
+### Announcements at the door (Ring Intercom)
+Write the path of an audio file in the ioBroker file storage, e.g. `0_userdata.0/announcement.mp3`, to
+`ring.<instance>.intercom_<id>.Audio.play_file`. The adapter calls the intercom, plays the file at the door station and
+hangs up. It does not open the door.
+
+- `Audio.playing` is `true` from the start of the call until it has ended.
+- `Audio.last_error` is set before `playing` becomes `false`. It is empty if the file was sent completely. The adapter
+  cannot know whether it was audible at the door.
+
 ## Changelog
 <!--
 	Placeholder for the next version (at the beginning of the line):
@@ -94,6 +103,7 @@ Install this adapter using ioBroker repositories.
 -->
 ### **WORK IN PROGRESS**
 - Fixed missed doorbell presses when Ring reuses the event ID of an earlier motion notification.
+- (FabulousGee) Ring Intercom: play audio files at the door station with `Audio.play_file`
 
 ### 7.3.0 (2026-12-05)
 - (GermanBluefox) Added support for device type `cocoa_doorbell_v6` (Battery Doorbell Pro 2nd Gen). Its objects are created under `cocoa_<id>` now instead of `unknown_<id>`; the old `unknown_<id>` objects can be deleted (#1074)
