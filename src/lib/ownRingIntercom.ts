@@ -19,20 +19,31 @@ import {
     COMMON_INFO_BATTERY_PERCENTAGE,
     COMMON_INFO_BATTERY_PERCENTAGE_CATEGORY,
     COMMON_INFO_FIRMWARE,
+    COMMON_INTERCOM_AUDIO_DEFAULT_FILE,
     COMMON_INTERCOM_AUDIO_ERROR,
     COMMON_INTERCOM_AUDIO_FILE,
+    COMMON_INTERCOM_AUDIO_PLAY,
     COMMON_INTERCOM_AUDIO_PLAYING,
+    COMMON_INTERCOM_AUDIO_VOLUME,
     COMMON_INTERCOM_UNLOCK_REQUEST,
     STATE_ID_DEBUG_REQUEST,
+    STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE,
     STATE_ID_INTERCOM_AUDIO_FILE,
+    STATE_ID_INTERCOM_AUDIO_PLAY,
+    STATE_ID_INTERCOM_AUDIO_VOLUME,
     STATE_ID_INTERCOM_UNLOCK,
 } from './constants';
+
+const DEFAULT_AUDIO_VOLUME = 100;
+const MAX_AUDIO_VOLUME = 200;
 
 export class OwnRingIntercom extends OwnRingDevice {
     private readonly infoChannelId: string;
     private readonly eventsChannelId: string;
     private readonly audioChannelId: string;
     private readonly _audioPlayer: IntercomAudioPlayer;
+    private _audioFile = '';
+    private _audioVolume = DEFAULT_AUDIO_VOLUME;
     private _ringIntercom: RingIntercom;
     private _dingEventBlocker: EventBlocker;
 
@@ -126,7 +137,10 @@ export class OwnRingIntercom extends OwnRingDevice {
         await this._adapter.upsertState(`${this.audioChannelId}.playing`, COMMON_INTERCOM_AUDIO_PLAYING, true);
         let error = '';
         try {
-            await this._audioPlayer.play(this._ringIntercom, file);
+            if (!file) {
+                throw new Error(`No file configured in ${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE}`);
+            }
+            await this._audioPlayer.play(this._ringIntercom, file, this._audioVolume);
             this.debug(`Finished playing "${file}".`);
         } catch (e: any) {
             error = e?.message ?? `${e}`;
@@ -174,26 +188,48 @@ export class OwnRingIntercom extends OwnRingDevice {
                 return;
             }
             case CHANNEL_NAME_AUDIO: {
-                if (stateID !== STATE_ID_INTERCOM_AUDIO_FILE) {
-                    this.error(`Unknown State/Switch with channel "${channelID}" and state "${stateID}"`);
-                    return;
-                }
-                const file: string = `${state.val ?? ''}`.trim();
-                if (file) {
-                    void this.playAudio(file);
-                }
-                await this._adapter.upsertState(
-                    `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_FILE}`,
-                    COMMON_INTERCOM_AUDIO_FILE,
-                    '',
-                    true,
-                    true, // the cached value is already '', this forces the reset
-                );
+                await this.processAudioInput(stateID, state.val);
                 return;
             }
             default:
                 this.error(`Unknown State/Switch with channel "${channelID}" and state "${stateID}"`);
         }
+    }
+
+    private async processAudioInput(stateID: string, value: ioBroker.StateValue): Promise<void> {
+        const id = `${this.audioChannelId}.${stateID}`;
+        // The last parameter of upsertState() forces writing a value which is already cached
+        switch (stateID) {
+            case STATE_ID_INTERCOM_AUDIO_FILE: {
+                const file: string = `${value ?? ''}`.trim();
+                if (file) {
+                    void this.playAudio(file);
+                }
+                await this._adapter.upsertState(id, COMMON_INTERCOM_AUDIO_FILE, '', true, true);
+                break;
+            }
+            case STATE_ID_INTERCOM_AUDIO_PLAY:
+                if (value) {
+                    void this.playAudio(this._audioFile);
+                }
+                await this._adapter.upsertState(id, COMMON_INTERCOM_AUDIO_PLAY, false, true, true);
+                break;
+            case STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE:
+                this._audioFile = `${value ?? ''}`.trim();
+                await this._adapter.upsertState(id, COMMON_INTERCOM_AUDIO_DEFAULT_FILE, this._audioFile, true, true);
+                break;
+            case STATE_ID_INTERCOM_AUDIO_VOLUME:
+                this._audioVolume = OwnRingIntercom.toVolume(value);
+                await this._adapter.upsertState(id, COMMON_INTERCOM_AUDIO_VOLUME, this._audioVolume, true, true);
+                break;
+            default:
+                this.error(`Unknown State/Switch with channel "${CHANNEL_NAME_AUDIO}" and state "${stateID}"`);
+        }
+    }
+
+    private static toVolume(value: ioBroker.StateValue | undefined): number {
+        const volume: number = value === null || value === undefined || value === '' ? NaN : Number(value);
+        return Number.isFinite(volume) ? Math.min(Math.max(volume, 0), MAX_AUDIO_VOLUME) : DEFAULT_AUDIO_VOLUME;
     }
 
     public updateByDevice(intercom: RingIntercom): void {
@@ -278,6 +314,20 @@ export class OwnRingIntercom extends OwnRingDevice {
             true,
             true,
         );
+        await this._adapter.upsertState(
+            `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_PLAY}`,
+            COMMON_INTERCOM_AUDIO_PLAY,
+            false,
+            true,
+            true,
+        );
+        // File and volume are settings of the user, so they have to survive a restart
+        const fileId = `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE}`;
+        this._audioFile = `${(await this._adapter.getStateAsync(fileId))?.val ?? ''}`;
+        await this._adapter.upsertState(fileId, COMMON_INTERCOM_AUDIO_DEFAULT_FILE, this._audioFile, true, true);
+        const volumeId = `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_VOLUME}`;
+        this._audioVolume = OwnRingIntercom.toVolume((await this._adapter.getStateAsync(volumeId))?.val);
+        await this._adapter.upsertState(volumeId, COMMON_INTERCOM_AUDIO_VOLUME, this._audioVolume, true, true);
         await this._adapter.upsertState(`${this.audioChannelId}.playing`, COMMON_INTERCOM_AUDIO_PLAYING, false);
         await this._adapter.upsertState(`${this.audioChannelId}.last_error`, COMMON_INTERCOM_AUDIO_ERROR, '');
 

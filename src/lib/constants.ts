@@ -340,6 +340,30 @@ export const COMMON_INTERCOM_AUDIO_FILE: ioBroker.StateCommon = {
     read: true,
     write: true,
 };
+export const COMMON_INTERCOM_AUDIO_DEFAULT_FILE: ioBroker.StateCommon = {
+    type: 'string',
+    role: 'text',
+    name: 'Audio file for the play button, e.g. 0_userdata.0/announcement.mp3',
+    read: true,
+    write: true,
+};
+export const COMMON_INTERCOM_AUDIO_PLAY: ioBroker.StateCommon = {
+    type: 'boolean',
+    role: 'button.play',
+    name: 'Play the file configured in "file" at the door',
+    read: false,
+    write: true,
+};
+export const COMMON_INTERCOM_AUDIO_VOLUME: ioBroker.StateCommon = {
+    type: 'number',
+    role: 'level.volume',
+    name: 'Volume of announcements, 100 = as recorded',
+    unit: '%',
+    min: 0,
+    max: 200,
+    read: true,
+    write: true,
+};
 export const COMMON_INTERCOM_AUDIO_PLAYING: ioBroker.StateCommon = {
     type: 'boolean',
     role: 'indicator.working',
@@ -395,4 +419,7 @@ export const STATE_ID_LIVESTREAM_DURATION = 'duration';
 export const STATE_ID_DEBUG_REQUEST = 'debug_request';
 export const STATE_ID_INTERCOM_UNLOCK = 'intercom_unlock_request';
 export const STATE_ID_INTERCOM_AUDIO_FILE = 'play_file';
+export const STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE = 'file';
+export const STATE_ID_INTERCOM_AUDIO_PLAY = 'play';
+export const STATE_ID_INTERCOM_AUDIO_VOLUME = 'volume';
 export const STATE_ID_LOCATIONMODE = 'locationMode';

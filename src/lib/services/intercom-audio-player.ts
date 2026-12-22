@@ -51,8 +51,9 @@ export class IntercomAudioPlayer {
      *
      * @param intercom the intercom to call
      * @param file path in the ioBroker file storage, e.g. "0_userdata.0/announcement.mp3"
+     * @param volume in percent, 100 = as recorded
      */
-    public async play(intercom: RingIntercom, file: string): Promise<void> {
+    public async play(intercom: RingIntercom, file: string, volume: number = 100): Promise<void> {
         if (this._playing) {
             throw new Error('Another announcement is still being played');
         }
@@ -66,7 +67,7 @@ export class IntercomAudioPlayer {
             if (this._stopped) {
                 throw new Error('Stopped');
             }
-            await this.playInSession(session, tempPath);
+            await this.playInSession(session, tempPath, volume);
         } finally {
             this._session?.stop();
             this._session = null;
@@ -77,7 +78,7 @@ export class IntercomAudioPlayer {
         }
     }
 
-    private async playInSession(session: StreamingSession, filePath: string): Promise<void> {
+    private async playInSession(session: StreamingSession, filePath: string, volume: number): Promise<void> {
         // The intercom starts in "stealth mode" with a closed speech path until it is told otherwise
         session.activateCameraSpeaker();
 
@@ -107,8 +108,18 @@ export class IntercomAudioPlayer {
                 filePath,
                 '-vn', // cover pictures of mp3 files would be a second stream, which RTP cannot carry
                 '-af',
-                // "-re" only throttles reading the file, so the padding needs arealtime to be sent in real time too
-                `adelay=${PADDING_MS}:all=1,apad=pad_dur=${PADDING_MS}ms,arealtime`,
+                [
+                    `volume=${volume / 100}`,
+                    'alimiter=limit=0.9:level=false', // no clipping if the volume is raised
+                    `adelay=${PADDING_MS}:all=1`,
+                    `apad=pad_dur=${PADDING_MS}ms`,
+                    // One opus packet every 20 ms. Without this the packets leave in irregular bursts, because
+                    // the frames of e.g. an mp3 file have another length
+                    'aresample=48000',
+                    'asetnsamples=n=960',
+                    // "-re" only throttles reading the file, but the padding has to be sent in real time too
+                    'arealtime',
+                ].join(','),
             ],
         });
         const finished: Outcome<never> = await this.waitFor(session, new Promise<never>(() => {}), MAX_PLAY_MS);
