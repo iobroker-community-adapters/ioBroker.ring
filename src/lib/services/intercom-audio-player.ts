@@ -9,45 +9,79 @@ import * as rxjs from 'rxjs';
 import type { RingAdapter } from '../../main';
 import type { RingApiClient } from '../ringApiClient';
 import { FileService } from './file-service';
+import { IntercomAudioSender } from './intercom-audio-sender';
 
 /** How long Ring may take to answer the call */
 const ANSWER_TIMEOUT_MS = 20_000;
 /** How long to wait for the first audio packet of the intercom, i.e. for an established media connection */
 const MEDIA_TIMEOUT_MS = 5_000;
-/** Upper limit for one announcement, so that a wrong file cannot keep the line (and the battery) busy */
-const MAX_PLAY_MS = 120_000;
-/** Silence before and after the file: the speaker needs a moment to open, and the end must not be cut off */
+/** Upper limit for one call, so that a script which never hangs up cannot keep the line (and the battery) busy */
+const MAX_CALL_MS = 180_000;
+/** Silence after connecting and before hanging up: the speaker needs a moment to open, and the end must not be cut off */
 const PADDING_MS = 1_000;
 
 type Outcome<T> = { type: 'value'; value: T } | { type: 'ended' } | { type: 'timeout' };
 
-/** Plays audio files from the ioBroker file storage at the door station of a Ring Intercom */
+interface Call {
+    session: StreamingSession;
+    sender: IntercomAudioSender;
+}
+
+/** Calls a Ring Intercom and plays audio files from the ioBroker file storage at the door station */
 export class IntercomAudioPlayer {
     private readonly _adapter: RingAdapter;
     private readonly _apiClient: RingApiClient;
     private readonly _shortId: string;
+    /** Called when a call that was opened with openCall() is over; the reason is empty after hangUp() */
+    private readonly _onCallClosed: (reason: string) => void;
+    /** The current call, also while it is still being established */
+    private _call: Promise<Call> | null = null;
     private _session: StreamingSession | null = null;
+    private _keepOpen = false;
     private _playing = false;
-    private _stopped = false;
+    private _endReason = '';
 
-    public constructor(adapter: RingAdapter, apiClient: RingApiClient, shortId: string) {
+    public constructor(
+        adapter: RingAdapter,
+        apiClient: RingApiClient,
+        shortId: string,
+        onCallClosed: (reason: string) => void,
+    ) {
         this._adapter = adapter;
         this._apiClient = apiClient;
         this._shortId = shortId;
+        this._onCallClosed = onCallClosed;
     }
 
     public get isPlaying(): boolean {
         return this._playing;
     }
 
-    /** Ends a running announcement */
-    public stop(): void {
-        this._stopped = true;
+    /**
+     * Opens the line and keeps it open until hangUp(). Resolves when something can be played.
+     *
+     * @param intercom the intercom to call
+     */
+    public async openCall(intercom: RingIntercom): Promise<void> {
+        this._keepOpen = true;
+        try {
+            await this.connect(intercom);
+        } catch (e) {
+            this._keepOpen = false;
+            throw e;
+        }
+    }
+
+    /** Ends the call, and with it a running announcement */
+    public hangUp(): void {
+        this._endReason = 'Stopped';
+        this._keepOpen = false;
         this._session?.stop();
     }
 
     /**
-     * Calls the intercom, plays the file and hangs up. Rejects with the reason if that did not work.
+     * Plays the file in the open call. Without one it calls the intercom, plays the file and hangs up.
+     * Rejects with the reason if that did not work.
      *
      * @param intercom the intercom to call
      * @param file path in the ioBroker file storage, e.g. "0_userdata.0/announcement.mp3"
@@ -58,19 +92,25 @@ export class IntercomAudioPlayer {
             throw new Error('Another announcement is still being played');
         }
         this._playing = true;
-        this._stopped = false;
         let tempPath = '';
         try {
             tempPath = await this.copyToTemp(file);
-            const session: StreamingSession = await this._apiClient.startIntercomCall(intercom);
-            this._session = session;
-            if (this._stopped) {
-                throw new Error('Stopped');
+            const call: Call = await this.connect(intercom);
+            const sent: Outcome<void> = await this.waitFor(
+                call.session,
+                call.sender.sendFile(tempPath, volume),
+                MAX_CALL_MS,
+            );
+            if (sent.type !== 'value') {
+                throw new Error(this._endReason || 'Ring ended the call during the announcement');
             }
-            await this.playInSession(session, tempPath, volume);
+            if (!this._keepOpen) {
+                await this._adapter.delay(PADDING_MS);
+            }
         } finally {
-            this._session?.stop();
-            this._session = null;
+            if (!this._keepOpen) {
+                this._session?.stop();
+            }
             this._playing = false;
             if (tempPath) {
                 await fs.promises.rm(tempPath, { force: true }).catch((): void => undefined);
@@ -78,60 +118,74 @@ export class IntercomAudioPlayer {
         }
     }
 
-    private async playInSession(session: StreamingSession, filePath: string, volume: number): Promise<void> {
-        // The intercom starts in "stealth mode" with a closed speech path until it is told otherwise
-        session.activateCameraSpeaker();
-
-        const answered: Outcome<boolean> = await this.waitFor(session, session.isUsingOpus, ANSWER_TIMEOUT_MS);
-        if (answered.type !== 'value') {
-            throw new Error(`Ring did not answer the call (${answered.type})`);
-        }
-
-        const media: Outcome<unknown> = await this.waitFor(
-            session,
-            rxjs.firstValueFrom(session.onAudioRtp, { defaultValue: null }),
-            MEDIA_TIMEOUT_MS,
-        );
-        if (media.type === 'ended') {
-            throw new Error('Ring ended the call before the announcement started');
-        }
-        if (media.type === 'timeout') {
-            this._adapter.log.warn(
-                `Intercom ${this._shortId}: no audio received from the intercom yet, trying to play the file anyway`,
-            );
-        }
-
-        const startedAt: number = Date.now();
-        // The session ends itself as soon as ffmpeg has finished
-        await session.transcodeReturnAudio({
-            input: [
-                filePath,
-                '-vn', // cover pictures of mp3 files would be a second stream, which RTP cannot carry
-                '-af',
-                [
-                    `volume=${volume / 100}`,
-                    'alimiter=limit=0.9:level=false', // no clipping if the volume is raised
-                    `adelay=${PADDING_MS}:all=1`,
-                    `apad=pad_dur=${PADDING_MS}ms`,
-                    // One opus packet every 20 ms. Without this the packets leave in irregular bursts, because
-                    // the frames of e.g. an mp3 file have another length
-                    'aresample=48000',
-                    'asetnsamples=n=960',
-                    // "-re" only throttles reading the file, but the padding has to be sent in real time too
-                    'arealtime',
-                ].join(','),
-            ],
+    /** Returns the current call or starts one */
+    private connect(intercom: RingIntercom): Promise<Call> {
+        this._call ??= this.startCall(intercom).catch((e: any): never => {
+            this._call = null;
+            throw e;
         });
-        const finished: Outcome<never> = await this.waitFor(session, new Promise<never>(() => {}), MAX_PLAY_MS);
-        if (this._stopped) {
-            throw new Error('Stopped');
+        return this._call;
+    }
+
+    private async startCall(intercom: RingIntercom): Promise<Call> {
+        this._endReason = '';
+        const session: StreamingSession = await this._apiClient.startIntercomCall(intercom);
+        this._session = session;
+        let sender: IntercomAudioSender | undefined;
+        try {
+            if (this._endReason) {
+                throw new Error(this._endReason);
+            }
+            // The intercom starts in "stealth mode" with a closed speech path until it is told otherwise
+            session.activateCameraSpeaker();
+
+            const answered: Outcome<boolean> = await this.waitFor(session, session.isUsingOpus, ANSWER_TIMEOUT_MS);
+            if (answered.type !== 'value') {
+                throw new Error(this._endReason || `Ring did not answer the call (${answered.type})`);
+            }
+            const media: Outcome<unknown> = await this.waitFor(
+                session,
+                rxjs.firstValueFrom(session.onAudioRtp, { defaultValue: null }),
+                MEDIA_TIMEOUT_MS,
+            );
+            if (media.type === 'timeout') {
+                this._adapter.log.warn(
+                    `Intercom ${this._shortId}: no audio received from the intercom yet, trying to play anyway`,
+                );
+            }
+            sender = new IntercomAudioSender(this._adapter, session, answered.value);
+            const opened: Outcome<void> = await this.waitFor(session, this._adapter.delay(PADDING_MS), MAX_CALL_MS);
+            if (media.type === 'ended' || opened.type === 'ended') {
+                throw new Error(this._endReason || 'Ring ended the call before it was established');
+            }
+        } catch (e) {
+            sender?.stop();
+            session.stop();
+            this._session = null;
+            throw e;
         }
-        if (finished.type === 'timeout') {
-            throw new Error(`Announcement was cut off after ${MAX_PLAY_MS / 1000} seconds`);
-        }
-        if (Date.now() - startedAt < PADDING_MS) {
-            throw new Error('Playback ended immediately, is this a valid audio file?');
-        }
+        this.watchCall(session, sender);
+        return { session, sender };
+    }
+
+    /** Cleans up when the call is over, no matter who ended it */
+    private watchCall(session: StreamingSession, sender: IntercomAudioSender): void {
+        const timer: ioBroker.Timeout | undefined = this._adapter.setTimeout((): void => {
+            this._endReason = `The call was ended after ${MAX_CALL_MS / 1000} seconds`;
+            session.stop();
+        }, MAX_CALL_MS);
+        session.onCallEnded.pipe(rxjs.take(1)).subscribe((): void => {
+            this._adapter.clearTimeout(timer);
+            sender.stop();
+            this._session = null;
+            this._call = null;
+            if (this._keepOpen) {
+                this._keepOpen = false;
+                this._onCallClosed(this._endReason || 'Ring ended the call');
+            } else if (this._endReason === 'Stopped') {
+                this._onCallClosed('');
+            }
+        });
     }
 
     /** Waits for the promise, but not longer than the call lasts or the timeout allows */

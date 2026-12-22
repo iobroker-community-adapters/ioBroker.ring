@@ -93,6 +93,9 @@ does not open the door. All states are in `ring.<instance>.intercom_<id>.Audio`:
 
 - `play_file`: write a path, e.g. `0_userdata.0/announcement.mp3`, to play this file.
 - `play`: write `true` to play the file configured in `file`.
+- `call`: write `true` to keep the line open, e.g. for a dialog of several announcements. It is confirmed (`ack`) as soon
+  as the line is established. `false` hangs up. The adapter hangs up on its own after 3 minutes. Without `call`, every
+  announcement is a call of its own.
 - `volume`: volume in percent (0-200), 100 = as recorded.
 - `playing` is `true` from the start of the call until it has ended.
 - `last_error` is set before `playing` becomes `false`. It is empty if the file was sent completely. The adapter cannot

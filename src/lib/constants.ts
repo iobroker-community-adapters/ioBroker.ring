@@ -354,6 +354,13 @@ export const COMMON_INTERCOM_AUDIO_PLAY: ioBroker.StateCommon = {
     read: false,
     write: true,
 };
+export const COMMON_INTERCOM_AUDIO_CALL: ioBroker.StateCommon = {
+    type: 'boolean',
+    role: 'switch',
+    name: 'Keep the line open for several announcements, confirmed as soon as it is established',
+    read: true,
+    write: true,
+};
 export const COMMON_INTERCOM_AUDIO_VOLUME: ioBroker.StateCommon = {
     type: 'number',
     role: 'level.volume',
@@ -421,5 +428,6 @@ export const STATE_ID_INTERCOM_UNLOCK = 'intercom_unlock_request';
 export const STATE_ID_INTERCOM_AUDIO_FILE = 'play_file';
 export const STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE = 'file';
 export const STATE_ID_INTERCOM_AUDIO_PLAY = 'play';
+export const STATE_ID_INTERCOM_AUDIO_CALL = 'call';
 export const STATE_ID_INTERCOM_AUDIO_VOLUME = 'volume';
 export const STATE_ID_LOCATIONMODE = 'locationMode';

@@ -19,6 +19,7 @@ import {
     COMMON_INFO_BATTERY_PERCENTAGE,
     COMMON_INFO_BATTERY_PERCENTAGE_CATEGORY,
     COMMON_INFO_FIRMWARE,
+    COMMON_INTERCOM_AUDIO_CALL,
     COMMON_INTERCOM_AUDIO_DEFAULT_FILE,
     COMMON_INTERCOM_AUDIO_ERROR,
     COMMON_INTERCOM_AUDIO_FILE,
@@ -27,6 +28,7 @@ import {
     COMMON_INTERCOM_AUDIO_VOLUME,
     COMMON_INTERCOM_UNLOCK_REQUEST,
     STATE_ID_DEBUG_REQUEST,
+    STATE_ID_INTERCOM_AUDIO_CALL,
     STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE,
     STATE_ID_INTERCOM_AUDIO_FILE,
     STATE_ID_INTERCOM_AUDIO_PLAY,
@@ -71,7 +73,9 @@ export class OwnRingIntercom extends OwnRingDevice {
         this.infoChannelId = `${this.fullId}.${CHANNEL_NAME_INFO}`;
         this.eventsChannelId = `${this.fullId}.${CHANNEL_NAME_EVENTS}`;
         this.audioChannelId = `${this.fullId}.${CHANNEL_NAME_AUDIO}`;
-        this._audioPlayer = new IntercomAudioPlayer(this._adapter, apiClient, this.shortId);
+        this._audioPlayer = new IntercomAudioPlayer(this._adapter, apiClient, this.shortId, (reason: string): void => {
+            this.onCallClosed(reason).catch(e => this._adapter.log.error(e));
+        });
 
         // Create the device object tree in ioBroker
         this.recreateDeviceObjectTree().catch(e => this._adapter.log.error(e));
@@ -152,7 +156,34 @@ export class OwnRingIntercom extends OwnRingDevice {
     }
 
     public stopAudio(): void {
-        this._audioPlayer.stop();
+        this._audioPlayer.hangUp();
+    }
+
+    /** Opens the line for several announcements; resolves to false if that failed (the reason is logged) */
+    public async openCall(): Promise<boolean> {
+        this.info('Calling the intercom.');
+        try {
+            await this._audioPlayer.openCall(this._ringIntercom);
+        } catch (e: any) {
+            await this.onCallClosed(e?.message ?? `${e}`);
+            return false;
+        }
+        await this._adapter.upsertState(`${this.audioChannelId}.last_error`, COMMON_INTERCOM_AUDIO_ERROR, '');
+        await this.setCallState(true);
+        return true;
+    }
+
+    private async onCallClosed(reason: string): Promise<void> {
+        if (reason && reason !== 'Stopped') {
+            this.warn(`Call ended: ${reason}`);
+            await this._adapter.upsertState(`${this.audioChannelId}.last_error`, COMMON_INTERCOM_AUDIO_ERROR, reason);
+        }
+        await this.setCallState(false);
+    }
+
+    private async setCallState(open: boolean): Promise<void> {
+        const id = `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_CALL}`;
+        await this._adapter.upsertState(id, COMMON_INTERCOM_AUDIO_CALL, open, true, true);
     }
 
     public async processUserInput(channelID: string, stateID: string, state: ioBroker.State): Promise<void> {
@@ -213,6 +244,14 @@ export class OwnRingIntercom extends OwnRingDevice {
                     void this.playAudio(this._audioFile);
                 }
                 await this._adapter.upsertState(id, COMMON_INTERCOM_AUDIO_PLAY, false, true, true);
+                break;
+            case STATE_ID_INTERCOM_AUDIO_CALL:
+                if (value) {
+                    void this.openCall();
+                } else {
+                    this._audioPlayer.hangUp();
+                    await this.setCallState(false);
+                }
                 break;
             case STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE:
                 this._audioFile = `${value ?? ''}`.trim();
@@ -321,6 +360,7 @@ export class OwnRingIntercom extends OwnRingDevice {
             true,
             true,
         );
+        await this.setCallState(false);
         // File and volume are settings of the user, so they have to survive a restart
         const fileId = `${this.audioChannelId}.${STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE}`;
         this._audioFile = `${(await this._adapter.getStateAsync(fileId))?.val ?? ''}`;
