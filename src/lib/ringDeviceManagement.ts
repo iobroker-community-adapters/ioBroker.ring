@@ -23,6 +23,7 @@ import { OwnRingIntercom } from './ownRingIntercom';
 import type { OwnRingDevice } from './ownRingDevice';
 import type { OwnRingLocation } from './ownRingLocation';
 import {
+    CHANNEL_NAME_AUDIO,
     CHANNEL_NAME_HDSNAPSHOT,
     CHANNEL_NAME_HISTORY,
     CHANNEL_NAME_INFO,
@@ -30,6 +31,9 @@ import {
     CHANNEL_NAME_LIVESTREAM,
     CHANNEL_NAME_SIREN,
     CHANNEL_NAME_SNAPSHOT,
+    STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE,
+    STATE_ID_INTERCOM_AUDIO_PLAY,
+    STATE_ID_INTERCOM_AUDIO_VOLUME,
     STATE_ID_LIGHT_SWITCH,
     STATE_ID_LOCATIONMODE,
     STATE_ID_SIREN_SWITCH,
@@ -317,8 +321,92 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
                     handler: (deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> =>
                         this.unlock(deviceId, context),
                 },
+                {
+                    id: 'announcementPlay',
+                    icon: 'play',
+                    description: t('dm_announcementPlay'),
+                    handler: (deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> =>
+                        this.playAnnouncement(deviceId, context),
+                },
+                {
+                    id: 'announcementSettings',
+                    icon: 'settings',
+                    description: t('dm_announcementSettings'),
+                    handler: (deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> =>
+                        this.editAnnouncementSettings(deviceId, context),
+                },
             ],
         };
+    }
+
+    private async playAnnouncement(deviceId: string, context: ActionContext): Promise<DeviceRefreshResponse<string>> {
+        await this.sendCommands(
+            { [`${deviceId}.${CHANNEL_NAME_AUDIO}.${STATE_ID_INTERCOM_AUDIO_PLAY}`]: true },
+            context,
+        );
+        return NO_REFRESH;
+    }
+
+    /** The settings of the announcements are the states of the channel "Audio", there is no second copy of them */
+    private async editAnnouncementSettings(
+        deviceId: string,
+        context: ActionContext,
+    ): Promise<DeviceRefreshResponse<string>> {
+        const channel = `${deviceId}.${CHANNEL_NAME_AUDIO}`;
+        const volumeId = `${channel}.${STATE_ID_INTERCOM_AUDIO_VOLUME}`;
+        const fileId = `${channel}.${STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE}`;
+        const volume = Number((await this.readState(volumeId)) ?? 100);
+        const file = `${(await this.readState(fileId)) ?? ''}`;
+
+        const data = await context.showForm(
+            {
+                type: 'panel',
+                items: {
+                    volume: {
+                        type: 'slider',
+                        label: t('dm_announcementVolume'),
+                        min: 0,
+                        max: 200,
+                        step: 5,
+                        unit: '%',
+                        xs: 12,
+                    },
+                    file: {
+                        type: 'file',
+                        label: t('dm_announcementFile'),
+                        allowUpload: true,
+                        newLine: true,
+                        xs: 12,
+                    },
+                },
+            },
+            { title: t('dm_announcementSettings'), data: { volume, file }, maxWidth: 'sm' },
+        );
+        if (!data) {
+            return NO_REFRESH;
+        }
+
+        const changes: Record<string, ControlState> = {};
+        if (Number(data.volume) !== volume) {
+            changes[volumeId] = Number(data.volume);
+        }
+        if (`${data.file ?? ''}` !== file) {
+            changes[fileId] = `${data.file ?? ''}`;
+        }
+        await this.sendCommands(changes, context);
+        return NO_REFRESH;
+    }
+
+    /** Writes the commands, tells the user if one of them failed */
+    private async sendCommands(commands: Record<string, ControlState>, context: ActionContext): Promise<void> {
+        for (const [id, value] of Object.entries(commands)) {
+            const result: ioBroker.State | ErrorResponse = await this.sendCommand(id, value);
+            if ('error' in result) {
+                this.adapter.log.warn(`Device manager: ${result.error.message}`);
+                await context.showMessage(t('dm_seeLog'));
+                return;
+            }
+        }
     }
 
     /**
@@ -484,8 +572,9 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
             label,
             data: value,
             unit,
+            narrow: true,
+            addColon: true,
             xs: 12,
-            sm: 6,
         };
     }
 
@@ -570,7 +659,8 @@ export class RingDeviceManagement extends DeviceManagement<RingAdapter> {
             items,
             'mode',
             t('dm_mode'),
-            typeof mode === 'string' && SELECTABLE_LOCATION_MODES.includes(mode) ? t(LOCATION_MODES[mode]) : mode,
+            // "disabled" and "unset" only say that the location has no modes
+            typeof mode === 'string' && SELECTABLE_LOCATION_MODES.includes(mode) ? t(LOCATION_MODES[mode]) : undefined,
         );
         const client: RingApiClient | undefined = this.adapter.ringClient;
         if (client) {

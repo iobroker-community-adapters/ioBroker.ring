@@ -87,5 +87,9 @@
   "dm_battery": "Battery",
   "dm_secondBattery": "Second battery",
   "dm_lastEvent": "Last event",
-  "dm_devices": "Devices"
+  "dm_devices": "Devices",
+  "dm_announcementVolume": "Volume (all announcements)",
+  "dm_announcementFile": "File of the test announcement",
+  "dm_announcementPlay": "Play test announcement",
+  "dm_announcementSettings": "Announcement settings"
 }

@@ -87,5 +87,9 @@
   "dm_battery": "Batterij",
   "dm_secondBattery": "Tweede batterij",
   "dm_lastEvent": "Laatste gebeurtenis",
-  "dm_devices": "Apparaten"
+  "dm_devices": "Apparaten",
+  "dm_announcementVolume": "Volume (alle aankondigingen)",
+  "dm_announcementFile": "Bestand van de testaankondiging",
+  "dm_announcementPlay": "Testaankondiging afspelen",
+  "dm_announcementSettings": "Instellingen van de aankondigingen"
 }
