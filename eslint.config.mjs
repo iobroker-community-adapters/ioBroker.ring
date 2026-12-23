@@ -11,7 +11,16 @@ export default [
         },
     },
     {
-        ignores: ['admin/**/*', 'src-tab/**/*', 'node_modules/**/*', 'test/**/*', 'build/**/*', 'tmp/**/*', '.**/*'],
+        ignores: [
+            'admin/**/*',
+            'docs/**/*',
+            'src-tab/**/*',
+            'node_modules/**/*',
+            'test/**/*',
+            'build/**/*',
+            'tmp/**/*',
+            '.**/*',
+        ],
     },
     {
         rules: {
