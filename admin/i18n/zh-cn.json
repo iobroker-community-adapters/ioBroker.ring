@@ -87,5 +87,9 @@
   "dm_battery": "电池",
   "dm_secondBattery": "第二块电池",
   "dm_lastEvent": "最近事件",
-  "dm_devices": "设备"
+  "dm_devices": "设备",
+  "dm_announcementVolume": "音量（所有播报）",
+  "dm_announcementFile": "测试播报文件",
+  "dm_announcementPlay": "播放测试播报",
+  "dm_announcementSettings": "播报设置"
 }

@@ -87,6 +87,29 @@ Install this adapter using ioBroker repositories.
 >[!NOTE]
 > This adapter does not support installation from GitHub.
 
+### Announcements at the door (Ring Intercom)
+The adapter can call the intercom, play an audio file of the ioBroker file storage at the door station and hang up. It
+does not open the door. All states are in `ring.<instance>.intercom_<id>.Audio`:
+
+- `play_file`: write a path, e.g. `0_userdata.0/announcement.mp3`, to play this file.
+- `play`: write `true` to play the file configured in `file`.
+- `call`: write `true` to keep the line open, e.g. for a dialog of several announcements. It is confirmed (`ack`) as soon
+  as the line is established. `false` hangs up. The adapter hangs up on its own after 3 minutes. Without `call`, every
+  announcement is a call of its own.
+- `volume`: volume in percent (0-200), 100 = as recorded.
+- `playing` is `true` from the start of the call until it has ended.
+- `last_error` is set before `playing` becomes `false`. It is empty if the file was sent completely. The adapter cannot
+  know whether it was audible at the door.
+
+`volume` and `file` can also be set in the instance settings, tab "Devices". That tab shows and changes these states
+directly, so there is only one place where the values are stored.
+
+Some door systems connect the speaker only after somebody has rung the bell. Before that, nothing is audible although no
+error is reported.
+
+[This example](https://github.com/iobroker-community-adapters/ioBroker.ring/blob/master/docs/intercom-announcement-example.js)
+for the javascript adapter shows a dialog with a parcel carrier: question, second ring, answer.
+
 ## Changelog
 <!--
 	Placeholder for the next version (at the beginning of the line):
@@ -94,6 +117,8 @@ Install this adapter using ioBroker repositories.
 -->
 ### **WORK IN PROGRESS**
 - Fixed missed doorbell presses when Ring reuses the event ID of an earlier motion notification.
+- (FabulousGee) Ring Intercom: play audio files at the door station (channel `Audio`)
+- (FabulousGee) The device manager is also shown as tab "Devices" in the instance settings, with the settings of the intercom announcements
 
 ### 7.3.0 (2026-12-05)
 - (GermanBluefox) Added support for device type `cocoa_doorbell_v6` (Battery Doorbell Pro 2nd Gen). Its objects are created under `cocoa_<id>` now instead of `unknown_<id>`; the old `unknown_<id>` objects can be deleted (#1074)

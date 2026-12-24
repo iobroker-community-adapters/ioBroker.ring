@@ -333,6 +333,58 @@ export const COMMON_INTERCOM_UNLOCK_REQUEST: ioBroker.StateCommon = {
     read: false,
     write: true,
 };
+export const COMMON_INTERCOM_AUDIO_FILE: ioBroker.StateCommon = {
+    type: 'string',
+    role: 'text',
+    name: 'Play this audio file at the door, e.g. 0_userdata.0/announcement.mp3',
+    read: true,
+    write: true,
+};
+export const COMMON_INTERCOM_AUDIO_DEFAULT_FILE: ioBroker.StateCommon = {
+    type: 'string',
+    role: 'text',
+    name: 'Audio file for the play button, e.g. 0_userdata.0/announcement.mp3',
+    read: true,
+    write: true,
+};
+export const COMMON_INTERCOM_AUDIO_PLAY: ioBroker.StateCommon = {
+    type: 'boolean',
+    role: 'button.play',
+    name: 'Play the file configured in "file" at the door',
+    read: false,
+    write: true,
+};
+export const COMMON_INTERCOM_AUDIO_CALL: ioBroker.StateCommon = {
+    type: 'boolean',
+    role: 'switch',
+    name: 'Keep the line open for several announcements, confirmed as soon as it is established',
+    read: true,
+    write: true,
+};
+export const COMMON_INTERCOM_AUDIO_VOLUME: ioBroker.StateCommon = {
+    type: 'number',
+    role: 'level.volume',
+    name: 'Volume of announcements, 100 = as recorded',
+    unit: '%',
+    min: 0,
+    max: 200,
+    read: true,
+    write: true,
+};
+export const COMMON_INTERCOM_AUDIO_PLAYING: ioBroker.StateCommon = {
+    type: 'boolean',
+    role: 'indicator.working',
+    name: 'If an announcement is being played',
+    read: true,
+    write: false,
+};
+export const COMMON_INTERCOM_AUDIO_ERROR: ioBroker.StateCommon = {
+    type: 'string',
+    role: 'text',
+    name: 'Why the last announcement failed, empty if it was played',
+    read: true,
+    write: false,
+};
 export const COMMON_NEW_TOKEN: ioBroker.StateCommon = {
     type: 'string',
     role: 'text',
@@ -363,6 +415,7 @@ export const CHANNEL_NAME_HDSNAPSHOT = 'HD Snapshot';
 export const CHANNEL_NAME_LIVESTREAM = 'Livestream';
 export const CHANNEL_NAME_EVENTS = 'Events';
 export const CHANNEL_NAME_SIREN = 'Siren';
+export const CHANNEL_NAME_AUDIO = 'Audio';
 
 export const STATE_ID_SIREN_SWITCH = 'siren_switch';
 export const STATE_ID_LIGHT_SWITCH = 'light_switch';
@@ -372,4 +425,9 @@ export const STATE_ID_LIVESTREAM_REQUEST = 'request';
 export const STATE_ID_LIVESTREAM_DURATION = 'duration';
 export const STATE_ID_DEBUG_REQUEST = 'debug_request';
 export const STATE_ID_INTERCOM_UNLOCK = 'intercom_unlock_request';
+export const STATE_ID_INTERCOM_AUDIO_FILE = 'play_file';
+export const STATE_ID_INTERCOM_AUDIO_DEFAULT_FILE = 'file';
+export const STATE_ID_INTERCOM_AUDIO_PLAY = 'play';
+export const STATE_ID_INTERCOM_AUDIO_CALL = 'call';
+export const STATE_ID_INTERCOM_AUDIO_VOLUME = 'volume';
 export const STATE_ID_LOCATIONMODE = 'locationMode';
