@@ -40,6 +40,10 @@ export class IntercomAudioPlayer {
     private _keepOpen = false;
     private _playing = false;
     private _endReason = '';
+    /** The call is established and has not ended yet */
+    private _established = false;
+    /** Lets play() notice a hangUp() at a time when there is no call yet */
+    private _hangUpCount = 0;
 
     public constructor(
         adapter: RingAdapter,
@@ -55,6 +59,11 @@ export class IntercomAudioPlayer {
 
     public get isPlaying(): boolean {
         return this._playing;
+    }
+
+    /** If the line opened with openCall() can be used (still) */
+    public get isCallOpen(): boolean {
+        return this._keepOpen && this._established;
     }
 
     /**
@@ -74,6 +83,7 @@ export class IntercomAudioPlayer {
 
     /** Ends the call, and with it a running announcement */
     public hangUp(): void {
+        this._hangUpCount++;
         this._endReason = 'Stopped';
         this._keepOpen = false;
         this._session?.stop();
@@ -92,9 +102,13 @@ export class IntercomAudioPlayer {
             throw new Error('Another announcement is still being played');
         }
         this._playing = true;
+        const hangUpCount: number = this._hangUpCount;
         let tempPath = '';
         try {
             tempPath = await this.copyToTemp(file);
+            if (hangUpCount !== this._hangUpCount) {
+                throw new Error('Stopped');
+            }
             const call: Call = await this.connect(intercom);
             const sent: Outcome<void> = await this.waitFor(
                 call.session,
@@ -170,6 +184,7 @@ export class IntercomAudioPlayer {
 
     /** Cleans up when the call is over, no matter who ended it */
     private watchCall(session: StreamingSession, sender: IntercomAudioSender): void {
+        this._established = true;
         const timer: ioBroker.Timeout | undefined = this._adapter.setTimeout((): void => {
             this._endReason = `The call was ended after ${MAX_CALL_MS / 1000} seconds`;
             session.stop();
@@ -177,6 +192,7 @@ export class IntercomAudioPlayer {
         session.onCallEnded.pipe(rxjs.take(1)).subscribe((): void => {
             this._adapter.clearTimeout(timer);
             sender.stop();
+            this._established = false;
             this._session = null;
             this._call = null;
             if (this._keepOpen) {

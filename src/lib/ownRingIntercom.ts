@@ -169,6 +169,9 @@ export class OwnRingIntercom extends OwnRingDevice {
             return false;
         }
         await this._adapter.upsertState(`${this.audioChannelId}.last_error`, COMMON_INTERCOM_AUDIO_ERROR, '');
+        if (!this._audioPlayer.isCallOpen) {
+            return false; // ended in the meantime, "call" is already set to false
+        }
         await this.setCallState(true);
         return true;
     }
