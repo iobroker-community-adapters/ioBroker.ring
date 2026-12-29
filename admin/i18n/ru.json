@@ -87,5 +87,9 @@
   "dm_battery": "Батарея",
   "dm_secondBattery": "Вторая батарея",
   "dm_lastEvent": "Последнее событие",
-  "dm_devices": "Устройства"
+  "dm_devices": "Устройства",
+  "dm_announcementVolume": "Громкость (все объявления)",
+  "dm_announcementFile": "Файл тестового объявления",
+  "dm_announcementPlay": "Воспроизвести тестовое объявление",
+  "dm_announcementSettings": "Настройки объявлений"
 }

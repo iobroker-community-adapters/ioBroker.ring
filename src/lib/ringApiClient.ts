@@ -1,6 +1,9 @@
 import type { ProfileResponse, RingApi, RingCamera, RingDevice, RingIntercom } from 'ring-client-api' with {
     'resolution-mode': 'import',
 };
+import type { StreamingSession } from 'ring-client-api/streaming/streaming-session' with {
+    'resolution-mode': 'import',
+};
 import pathToFfmpeg from 'ffmpeg-static';
 
 import type { RingAdapter } from '../main';
@@ -58,7 +61,8 @@ export class RingApiClient {
             throw new Error('Refresh Token needed.');
         }
         // "ring-client-api" is ESM only and cannot be require()d from this CommonJS build
-        const { RingApi: RingApiCtor } = await import('ring-client-api');
+        const { RingApi: RingApiCtor, RingCamera: RingCameraCtor } = await import('ring-client-api');
+        this._ringCameraPrototype = RingCameraCtor.prototype;
         this._api = new RingApiCtor({
             controlCenterDisplayName: 'iobroker.ring',
             refreshToken: await this.adapter.getRefreshToken(),
@@ -97,6 +101,7 @@ export class RingApiClient {
 
     private readonly adapter: RingAdapter;
     private _api: RingApi | undefined;
+    private _ringCameraPrototype: RingCamera | undefined;
 
     public constructor(adapter: RingAdapter) {
         this.adapter = adapter;
@@ -176,7 +181,27 @@ export class RingApiClient {
         }
     }
 
+    /**
+     * Starts a call to an intercom. ring-client-api offers this for cameras only, but Ring handles both the
+     * same way: the call just needs the device id. A real RingCamera would subscribe the intercom to motion
+     * events, so this borrows only the methods and provides the few properties they use.
+     */
+    public async startIntercomCall(intercom: RingIntercom): Promise<StreamingSession> {
+        const api: RingApi = await this.getApi();
+        const caller: RingCamera = Object.create(this._ringCameraPrototype!, {
+            id: { value: intercom.id },
+            name: { value: intercom.name },
+            data: { value: intercom.data },
+            isRingEdgeEnabled: { value: false },
+            restClient: { value: api.restClient },
+        });
+        return caller.startLiveCall();
+    }
+
     public unload(): void {
+        for (const intercom of Object.values(this.intercoms)) {
+            intercom.stopAudio();
+        }
         if (this._refreshInterval) {
             this.adapter.clearInterval(this._refreshInterval);
             this._refreshInterval = null;

@@ -87,5 +87,9 @@
   "dm_battery": "Батарея",
   "dm_secondBattery": "Друга батарея",
   "dm_lastEvent": "Остання подія",
-  "dm_devices": "Пристрої"
+  "dm_devices": "Пристрої",
+  "dm_announcementVolume": "Гучність (усі оголошення)",
+  "dm_announcementFile": "Файл тестового оголошення",
+  "dm_announcementPlay": "Відтворити тестове оголошення",
+  "dm_announcementSettings": "Налаштування оголошень"
 }

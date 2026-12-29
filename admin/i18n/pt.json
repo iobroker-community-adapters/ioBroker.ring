@@ -87,5 +87,9 @@
   "dm_battery": "Bateria",
   "dm_secondBattery": "Segunda bateria",
   "dm_lastEvent": "Último evento",
-  "dm_devices": "Dispositivos"
+  "dm_devices": "Dispositivos",
+  "dm_announcementVolume": "Volume (todos os anúncios)",
+  "dm_announcementFile": "Ficheiro do anúncio de teste",
+  "dm_announcementPlay": "Reproduzir anúncio de teste",
+  "dm_announcementSettings": "Configurações dos anúncios"
 }

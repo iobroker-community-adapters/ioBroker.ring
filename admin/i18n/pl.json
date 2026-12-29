@@ -87,5 +87,9 @@
   "dm_battery": "Bateria",
   "dm_secondBattery": "Druga bateria",
   "dm_lastEvent": "Ostatnie zdarzenie",
-  "dm_devices": "Urządzenia"
+  "dm_devices": "Urządzenia",
+  "dm_announcementVolume": "Głośność (wszystkie komunikaty)",
+  "dm_announcementFile": "Plik komunikatu testowego",
+  "dm_announcementPlay": "Odtwórz komunikat testowy",
+  "dm_announcementSettings": "Ustawienia komunikatów"
 }

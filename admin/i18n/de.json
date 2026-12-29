@@ -87,5 +87,9 @@
   "dm_battery": "Akku",
   "dm_secondBattery": "Zweiter Akku",
   "dm_lastEvent": "Letztes Ereignis",
-  "dm_devices": "Geräte"
+  "dm_devices": "Geräte",
+  "dm_announcementVolume": "Lautstärke (alle Ansagen)",
+  "dm_announcementFile": "Datei der Testansage",
+  "dm_announcementPlay": "Testansage abspielen",
+  "dm_announcementSettings": "Einstellungen der Ansagen"
 }
