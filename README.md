@@ -93,6 +93,7 @@ Install this adapter using ioBroker repositories.
 	### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (copilot) Adapter requires node.js >= 22.22.2 now
 - Fixed missed doorbell presses when Ring reuses the event ID of an earlier motion notification.
 
 ### 7.3.0 (2026-12-05)
